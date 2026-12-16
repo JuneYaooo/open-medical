@@ -47,7 +47,10 @@ const followup = {
         weight: dueWeight(row.due_at, current), reminderId: row.id, ...(covers ? { covers } : {}),
         action: { type: "patient", tab: "followups", label: "登记随访" } });
     }
-    for (const row of db.prepare("SELECT id,patient_id,status,next_due,data FROM follow_ups WHERE status='paused' OR (status='active' AND next_due<=?)").all(current)) {
+    // Plans due later today are listed from the morning on, so the doctor sees
+    // the afternoon's calls when opening the app, not only once they fire.
+    const dayEnd = new Date(current); dayEnd.setHours(23, 59, 59, 999);
+    for (const row of db.prepare("SELECT id,patient_id,status,next_due,data FROM follow_ups WHERE status='paused' OR (status='active' AND next_due<=?)").all(dayEnd.getTime())) {
       const data = JSON.parse(row.data);
       if (row.status === "paused") {
         if (data.lastError) items.push({ id: `schedule:${row.id}`, kind: "failure", lane: "work", patientId: row.patient_id,
@@ -57,7 +60,9 @@ const followup = {
       }
       const covers = reviewCover(row.patient_id, data.source);
       items.push({ id: `schedule:${row.id}`, kind: "followup", patientId: row.patient_id, title: data.name,
-        detail: [overdue(row.next_due, current), "随访到期，联系患者"].filter(Boolean).join("，"), at: row.next_due,
+        detail: row.next_due > current
+          ? `今天 ${new Date(row.next_due).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false })} 到期，可以提前联系患者`
+          : [overdue(row.next_due, current), "随访到期，联系患者"].filter(Boolean).join("，"), at: row.next_due,
         weight: dueWeight(row.next_due, current), ...(covers ? { covers } : {}),
         action: { type: "patient", tab: "followups", label: "查看随访" } });
     }

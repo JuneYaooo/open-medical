@@ -84,3 +84,8 @@
 .medical-shell .patients-view .patient-list-summary .summary-chip.active { font-weight: 600; }
 .delete-patient .notice { margin: 0; }
 .patients-view input[type="checkbox"] { accent-color: var(--accent, #2f6b4f); }
+
+/* 患者页「添加资料」进度与结果 */
+.patient-upload-status { display: grid; gap: 6px; margin: 0 0 12px; }
+.patient-upload-status p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.patient-upload-status .primary { min-height: 36px; padding: 0 14px; }

@@ -8,6 +8,7 @@ import { useClinicalDraft } from "./clinical-drafts";
 import { localCalendarDate } from "../shared/calendar-date.mjs";
 import { evaluateMedicationSafety } from "../server/medical/med-safety.mjs";
 import "./clinical-entry.css";
+import { alignLabItems, parseLabReportText } from "../shared/lab-report-text.mjs";
 import { VISIT_SECTIONS, VITAL_FIELDS, batchLabs, emptyLabRow, emptyVisitSections, emptyVitals, labPanelRows, parseBloodPressure, serializeVisitSections, vitalLabs } from "./clinical-entry";
 
 const fmtDate = (value) => (value ? String(value).slice(0, 10) : "");
@@ -45,7 +46,7 @@ export function ClinicalPanel({ detail, onChanged, onError, section }) {
   const [icdResults, setIcdResults] = useState([]);
   const [newDiagnosis, setNewDiagnosis] = useClinicalDraft(detail.id, "diagnosis", "");
   const [icdCode, setIcdCode] = useClinicalDraft(detail.id, "diagnosisCode", "");
-  const [diagnosisMeta, setDiagnosisMeta] = useClinicalDraft(detail.id, "diagnosisMeta", { status: "needs_review", date: "", source: "" });
+  const [diagnosisMeta, setDiagnosisMeta] = useClinicalDraft(detail.id, "diagnosisMeta", { status: "confirmed", date: "", source: "" });
   const [medEdit, setMedEdit] = useClinicalDraft(detail.id, "medEdit", null);
   const [labEdit, setLabEdit] = useClinicalDraft(detail.id, "labEdit", null);
   const [labNotice, setLabNotice] = useState("");
@@ -72,7 +73,33 @@ export function ClinicalPanel({ detail, onChanged, onError, section }) {
   // 多项模式：一个日期/来源 + 多行；rows 为 null 表示尚未进入多项模式。
   const [labBatch, setLabBatch] = useClinicalDraft(detail.id, "labBatch", { date: localCalendarDate(), source: "", rows: null });
   const labBatchMode = Array.isArray(labBatch.rows);
-  const setLabRow = (index, field, value) => setLabBatch({ ...labBatch, rows: labBatch.rows.map((row, i) => i === index ? { ...row, [field]: value } : row) });
+  // “本次看诊”把就诊记录、用药、检验放在一屏：看完一个病人不用在三个栏目之间来回切。
+  const encounter = section === "encounter";
+  const shown = (name) => !section || section === name || (encounter && ["visits", "medications", "labs"].includes(name));
+  // 这一屏里化验按多项录入（一次录完今天的几项）。
+  useEffect(() => { if (encounter && !Array.isArray(labBatch.rows)) setLabBatch({ ...labBatch, rows: labPanelRows(draft.labs) }); }, [encounter, detail.id]);
+  // 预填行的单位跟着原项目来；把项目名改成别的项目时清掉，免得“糖化血红蛋白”带着 kg 存进去。
+  const inheritedUnit = (row) => Boolean(row.unit) && draft.labs.some((lab) => lab.item === row.item && (lab.unit || "") === row.unit);
+  const setLabRow = (index, field, value) => setLabBatch({ ...labBatch, rows: labBatch.rows.map((row, i) => i !== index ? row
+    : field === "item" && value.trim() !== row.item && inheritedUnit(row) ? { ...row, item: value, unit: "" } : { ...row, [field]: value }) });
+  // 从已上传的资料里读化验数值：只把读到的内容填进表格，保存前由医生对照原件核对。
+  const [labSources, setLabSources] = useState(null), [labReading, setLabReading] = useState(false);
+  const fillFromSource = (source) => {
+    setLabBatch({ date: source.date || labBatch.date, source: source.name, rows: alignLabItems(source.rows, draft.labs) });
+    setLabSources(null); setLabError("");
+    setLabNotice(`从「${source.name}」读出 ${source.rows.length} 项，已填进下面的表格。请对照原件逐项核对，读错的行可以改或删，核对后点「保存全部检验」。`);
+  };
+  const readLabSources = async () => {
+    setLabReading(true); setLabError(""); setLabNotice("");
+    try {
+      const session = await api(`/api/sessions/${detail.sessionId}`);
+      const found = (session.files || []).map((file) => ({ id: file.id, name: file.name, ...parseLabReportText(file.text) })).filter((file) => file.rows.length >= 2);
+      if (!found.length) setLabError("已上传的资料里没有读出成行的化验数值（照片和扫描件要先识别成文字）。可以直接在下面手动填。");
+      else if (found.length === 1) fillFromSource(found[0]);
+      else setLabSources(found);
+    } catch (err) { setLabError(`读取资料失败：${err.message}`); }
+    finally { setLabReading(false); }
+  };
   const [newVisit, setNewVisit] = useClinicalDraft(detail.id, "visit", emptyVisit());
   const [visitError, setVisitError] = useState("");
   const medWarnings = allergyWarnings(newMed.name, draft.allergies);
@@ -147,7 +174,7 @@ export function ClinicalPanel({ detail, onChanged, onError, section }) {
     searchVersion.current++;
     setNewDiagnosis("");
     setIcdCode("");
-    setDiagnosisMeta({ status: "needs_review", date: "", source: "" });
+    setDiagnosisMeta({ status: "confirmed", date: "", source: "" });
     setIcdQuery("");
     setIcdResults([]);
   };
@@ -271,9 +298,10 @@ export function ClinicalPanel({ detail, onChanged, onError, section }) {
     <>
     <fieldset
       disabled={saving || detail.archived}
-      className="detail-panel clinical-panel"
+      className={`detail-panel clinical-panel${encounter ? " clinical-encounter" : ""}`}
       aria-busy={saving}
     >
+      {encounter && <p className="muted clinical-encounter-hint">这一屏从上到下：本次就诊和体征 → 用药调整 → 今天的化验。每一块各自保存，没动的不用管。</p>}
       {saveFeedback?.patientId === detail.id && <p role="status">{saveFeedback.text}</p>}
       {hasAddition && <p className="muted">新增输入尚未添加，请点击对应的添加按钮完成保存。</p>}
       {visitEdit && <p className="muted">就诊更正尚未保存。</p>}
@@ -283,7 +311,7 @@ export function ClinicalPanel({ detail, onChanged, onError, section }) {
         catch (err) { onError?.(`读取最新记录失败：${err.message}。输入仍保留，可重试。`); }
         finally { setSaving(false); }
       }}>保留输入并载入最新记录</button></section>}
-      {(!section || section === 'diagnoses') && <section>
+      {shown('diagnoses') && <section data-part="diagnoses">
         <h3>诊断 {saving && <Loader2 className="spin" size={13} />}</h3>
         <ul className="clinical-rows">
           {draft.diagnoses.map((d, index) => (
@@ -379,7 +407,7 @@ export function ClinicalPanel({ detail, onChanged, onError, section }) {
         </div>
       </section>}
 
-      {(!section || section === 'medications') && <section>
+      {shown('medications') && <section data-part="medications">
         <h3>过敏史</h3>
         {!draft.allergies.length && <label className="clinical-status-field">记录状态<select aria-label="过敏史记录状态" value={draft.allergyStatus} onChange={(e) => patch({ allergyStatus: e.target.value })}>
           <option value="unknown">尚未记录</option><option value="none_known">无已知过敏</option>
@@ -424,7 +452,7 @@ export function ClinicalPanel({ detail, onChanged, onError, section }) {
         </div>
       </section>}
 
-      {(!section || section === 'medications') && <section>
+      {shown('medications') && <section data-part="medications">
         <h3>用药列表</h3>
         <ul className="clinical-rows">
           {draft.medications.map((m, index) => (
@@ -493,7 +521,7 @@ export function ClinicalPanel({ detail, onChanged, onError, section }) {
         </div>
       </section>}
 
-      {(!section || section === 'labs') && <section>
+      {shown('labs') && <section data-part="labs">
         <h3>检验记录 · 共 {draft.labs.length} 条</h3>
         {draft.labs.length > 12 && <p>
           {expandedRecords.labs ? `已显示全部 ${draft.labs.length} 条，按日期最新在前` : `显示日期最近的 12 条 / 共 ${draft.labs.length} 条`}
@@ -543,6 +571,11 @@ export function ClinicalPanel({ detail, onChanged, onError, section }) {
         {labBatchMode ? <div className="clinical-add clinical-lab-batch">
           <label>检验日期（采样日，必填）<input type="date" required value={labBatch.date} onChange={e => setLabBatch({ ...labBatch, date: e.target.value })}/></label>
           <label>检验来源（可选）<input maxLength={200} value={labBatch.source} onChange={e => setLabBatch({ ...labBatch, source: e.target.value })}/></label>
+          {detail.sessionId && <div className="clinical-lab-source">
+            <button type="button" className="secondary" disabled={labReading} onClick={readLabSources}>{labReading ? "正在读取…" : "从已上传的化验单读取"}</button>
+            <small className="muted">不需要模型。读出的数值先填在下面，由你核对后保存。</small>
+            {labSources && <div role="group" aria-label="选择化验单">{labSources.map((source) => <button type="button" className="text-button" key={source.id} onClick={() => fillFromSource(source)}>{source.name} · {source.rows.length} 项{source.date ? ` · ${source.date}` : ""}</button>)}</div>}
+          </div>}
           <table className="clinical-lab-batch-rows">
             <thead><tr><th>项目</th><th>数值</th><th>单位</th><th>参考范围（可选）</th><th><span className="sr-only">删除</span></th></tr></thead>
             <tbody>
@@ -605,7 +638,7 @@ export function ClinicalPanel({ detail, onChanged, onError, section }) {
         </div>}
       </section>}
 
-      {(!section || section === 'visits') && <section>
+      {shown('visits') && <section data-part="visits">
         <h3>就诊记录 · 共 {draft.visits.length} 条</h3>
         {draft.visits.length > 8 && <p>
           {expandedRecords.visits ? `已显示全部 ${draft.visits.length} 条，按日期最新在前` : `显示日期最近的 8 条 / 共 ${draft.visits.length} 条`}

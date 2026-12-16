@@ -19,3 +19,7 @@
 .care-pack-suggestion-main details li b { margin-right: 8px; font-weight: 500; }
 .care-pack-suggestion-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
 .care-pack-suggestion-actions label { display: grid; gap: 4px; font-size: var(--small-size, 13px); color: var(--muted); }
+.care-pack-preview { flex-basis: 100%; width: 100%; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; }
+.care-pack-preview ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.care-pack-preview time { font-variant-numeric: tabular-nums; color: var(--muted); }
+.care-pack-preview em { display: block; font-style: normal; color: var(--warning, #a15c00); }

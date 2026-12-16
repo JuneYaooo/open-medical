@@ -200,3 +200,13 @@ test("端到端：知识库清单进入系统提示，模型可检索、读取�
   const reply = detail.messages.filter((m) => m.role === "assistant").at(-1).content;
   assert.ok(reply.includes(cited), reply);
 });
+
+test("知识库：命中的句子被折行时，摘录带上相邻行，不把剂量那半句丢掉", async (t) => {
+  const { library: lib } = setup(t);
+  const wrapped = ["# 房颤抗凝门诊笔记", "## 药物选择", "优先选用非维生素K拮抗剂口服抗凝药。利伐沙班20mg每日一次随餐；肌酐清除率15-49 mL/min减为", "15mg每日一次。达比加群150mg每日两次；年龄≥80岁或合用维拉帕米时110mg每日两次。", "机械瓣或中重度二尖瓣狭窄只能用华法林。", "## 随访", "起始后1个月复诊，之后每3-6个月一次。", "每次核对依从性和出血事件。", "肾功能至少每年查一次，", "肌酐清除率低于60 mL/min者每6个月一次。"].join("\n");
+  await lib.addDocument({ title: "房颤笔记", text: wrapped, collection: "房颤" });
+  const result = await lib.search({ query: "肌酐清除率 利伐沙班", collection: "房颤" });
+  const text = result.hits[0].matches.map((m) => m.text).join("\n");
+  assert.match(text, /减为\n15mg每日一次/, "折到下一行的剂量应在摘录里");
+  for (const m of result.hits[0].matches) assert.ok(m.endLineNo >= m.lineNo);
+});

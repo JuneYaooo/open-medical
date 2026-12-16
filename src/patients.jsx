@@ -31,6 +31,7 @@ import { ClinicalAssistance } from "./clinical-assistance";
 import { PatientIdentityModal } from "./patient-identity";
 import { PatientProposalBanner, PatientProposalModal, loadPatientUpdateProposals } from "./patient-proposal";
 import { PatientIntakeModal } from "./patient-intake";
+import { PatientUpload, PatientUploadButton } from "./patient-upload";
 import { PatientImportModal, restoreArchivedPatient } from "./patient-import";
 import { LabImportModal } from "./lab-import";
 import { AppointmentsPanel, NewLabsNotice } from "./appointments";
@@ -105,6 +106,7 @@ export function PatientsView({
   onLocationChange,
   initialPatientId,
   initialTab = "overview",
+  initialReminder = null,
   initialCreate = false,
   initialImport = false,
 }) {
@@ -150,7 +152,7 @@ export function PatientsView({
   const firstCommunicationTab = communicationTabs[0]?.key || "appointments";
   const [clinicalEditRequest, setClinicalEditRequest] = useState(null);
   useEffect(() => { setClinicalEditRequest(null); }, [detail?.id]);
-  // 时间轴「查看原文」跨标签跳转的目标材料：状态放在父级，因为按 tab 切换
+  // 时间轴「查看原文」跨标签跳转的目标资料：状态放在父级，因为按 tab 切换
   // 会重挂载 PatientDashboard，组件内的 state 活不过那次重挂。
   const [sourceFocus, setSourceFocus] = useState(null);
   const [labFocus, setLabFocus] = useState(null);
@@ -219,6 +221,8 @@ export function PatientsView({
   const { granted: aiGranted } = useAiConsent();
   const [localConsent, setConsent] = useState(false);
   const consent = aiGranted || localConsent;
+  const uploader = useRef(null);
+  const addMaterial = () => uploader.current?.open();
   const [paste, setPaste] = useState("");
   const groups = [...new Set(patients.flatMap((p) => p.groups || []))].sort();
   const tags = [...new Set(patients.flatMap((p) => p.tags || []))].sort();
@@ -228,17 +232,19 @@ export function PatientsView({
   const q = query.trim().toLowerCase();
   // 内部 ID 只在输入足够长时参与匹配，否则单个字母会命中所有患者。
   const matchesQuery = (p) => !q || patientQuickMatch(p, q) ||
-    [p.phone, ...(p.tags || []), p.diagnosisSummary].some((value) => String(value || "").toLowerCase().includes(q)) ||
+    [p.phone, ...(p.tags || []), p.diagnosisSummary, p.brief?.activeMedicationText].some((value) => String(value || "").toLowerCase().includes(q)) ||
     (q.length >= 8 && String(p.id).toLowerCase().includes(q));
   const filtered = patients
     .filter((p) => archiveFilter === "archived" ? p.archived : !p.archived)
     .filter((p) => !group || p.groups?.includes(group))
     .filter((p) => !tagFilter || p.tags?.includes(tagFilter))
-    .filter((p) => quickFilter === "today" ? isTodayVisit(p) : quickFilter === "abnormal" ? hasAbnormalLabs(p) : true)
+    .filter((p) => quickFilter === "today" ? isTodayVisit(p) : quickFilter === "abnormal" ? hasAbnormalLabs(p) : quickFilter === "unbooked" ? !p.brief?.nextAppointment : true)
     .filter(matchesQuery);
   const sortedFiltered = [...filtered].sort((a, b) => {
     if (sortBy === "name") return String(a.name).localeCompare(String(b.name), "zh-Hans-CN");
     if (sortBy === "visit") return String(b.lastVisitAt || "").localeCompare(String(a.lastVisitAt || ""));
+    // 最久没来的排前面；没有就诊记录的排最后，避免把刚建档的人当成失访。
+    if (sortBy === "visit-oldest") return (a.lastVisitAt ? 0 : 1) - (b.lastVisitAt ? 0 : 1) || String(a.lastVisitAt || "").localeCompare(String(b.lastVisitAt || ""));
     if (sortBy === "followup")
       return (b.counts.dueFollowups || 0) - (a.counts.dueFollowups || 0);
     if (sortBy === "attention")
@@ -258,6 +264,7 @@ export function PatientsView({
     <span>{activePatients.length} 位在管</span>
     {quickChip("today", todayCount, "今日复诊")}
     {quickChip("abnormal", abnormalCount, "有异常检验")}
+    {quickChip("unbooked", activePatients.filter((p) => !p.brief?.nextAppointment).length, "未约复诊")}
   </span>;
   const filtersActive = Boolean(query || group || tagFilter || quickFilter);
   const clearFilters = () => { setQuery(""); setGroup(""); setTagFilter(""); setQuickFilter(""); setPatientPage(0); };
@@ -611,8 +618,8 @@ export function PatientsView({
         <div className="patient-empty-state">
           <Stethoscope size={28} />
           <h3>{filtersActive ? "没有匹配的患者" : archiveFilter === "archived" ? "暂无已归档患者" : "建立第一份患者档案"}</h3>
-          <p>{filtersActive ? "试试其他姓名、编号或标签，也可以清除筛选查看全部患者。" : archiveFilter === "archived" ? "归档后的患者会保留在这里，随时可以恢复到在管列表。" : "上传病例材料并核对整理结果，或直接填写基本信息。"}</p>
-          {filtersActive ? <button className="secondary" onClick={clearFilters}>清除筛选</button> : archiveFilter === "archived" ? <button className="secondary" onClick={() => setArchiveFilter("active")}>查看在管患者</button> : <div className="toolbar-actions"><button className="primary" onClick={() => setModal("new-patient")}>上传第一份病例</button><button className="secondary" onClick={() => setModal("manual-patient")}>手动填写基本信息</button></div>}
+          <p>{filtersActive ? "试试其他姓名、编号或标签，也可以清除筛选查看全部患者。" : archiveFilter === "archived" ? "归档后的患者会保留在这里，随时可以恢复到在管列表。" : "上传病例资料并核对整理结果，直接填写基本信息，或把现有的 Excel 患者名单一次导入。"}</p>
+          {filtersActive ? <button className="secondary" onClick={clearFilters}>清除筛选</button> : archiveFilter === "archived" ? <button className="secondary" onClick={() => setArchiveFilter("active")}>查看在管患者</button> : <div className="toolbar-actions"><button className="primary" onClick={() => setModal("new-patient")}>上传第一份病例</button><button className="secondary" onClick={() => setModal("manual-patient")}>手动填写基本信息</button><button className="secondary" onClick={() => setModal("import-patients")}>从 Excel 名单导入</button></div>}
         </div>
       )}
     </div>
@@ -654,7 +661,7 @@ export function PatientsView({
       {!detail && createProposals.length > 0 && (
         <div className="patient-risk-list" style={{ marginBottom: 14 }}>
           <p className="muted" style={{ fontSize: "calc(12px * var(--text-scale, 1))" }}>
-            AI 建档提案（从对话材料中识别的新患者，确认后才真正建档）：
+            AI 建档提案（从对话资料中识别的新患者，确认后才真正建档）：
           </p>
           {createProposals.map((proposal) => {
             // 不同任务提出的同名/互含姓名提案提示疑似同一患者，避免建出重复档案；
@@ -736,7 +743,7 @@ export function PatientsView({
                 aria-label="搜索患者"
                 aria-keyshortcuts="/"
                 title="按 / 可快速定位到搜索框；只匹配到一位患者时按回车直接打开"
-                placeholder="搜索姓名、拼音首字母、编号、电话、标签或诊断（按 / 定位）"
+                placeholder="搜索姓名、拼音首字母、编号、电话、标签、诊断或在用药（按 / 定位）"
                 value={query}
                 onChange={(e) => { setQuery(e.target.value); setPatientPage(0); }}
                 onKeyDown={(e) => {
@@ -752,6 +759,7 @@ export function PatientsView({
               <option value="updated">最近更新</option>
               <option value="attention">需关注优先</option>
               <option value="visit">最近就诊</option>
+              <option value="visit-oldest">最久未就诊</option>
               {followupActive && <option value="followup">随访到期优先</option>}
               <option value="name">按姓名</option>
             </select>
@@ -838,6 +846,7 @@ export function PatientsView({
             >
               <FolderOpen size={15} /> 问 AI
             </button>
+              <PatientUploadButton disabled={detail.archived} onClick={addMaterial} />
               <button className="secondary" onClick={() => setModal("edit-patient")}>编辑信息</button>
 
               <details className="patient-more"><summary>更多</summary><div>
@@ -850,6 +859,7 @@ export function PatientsView({
               </div></details>
             </div>
           </div>
+          <PatientUpload ref={uploader} patient={detail} sessionId={detail.sessionId} modelConfigured={Boolean(config?.modelConfigured)} consentGranted={aiGranted} onChanged={refreshPatient} onError={setError} />
           <PatientProposalBanner proposals={updateProposals} busy={proposalBusy} onReview={(proposal) => { setError(""); setReviewProposal(proposal); }} />
           {config?.modelConfigured && !aiGranted && activePluginTab?.legacyTab === "messages" && (
             <label className="consent">
@@ -858,7 +868,7 @@ export function PatientsView({
                 checked={localConsent}
                 onChange={(e) => setConsent(e.target.checked)}
               />
-              允许 AI 总结使用该患者的材料与消息原文。
+              允许 AI 总结使用该患者的资料与消息原文。
             </label>
           )}
           <nav className="tab-row patient-area-tabs" aria-label="患者工作内容">
@@ -898,6 +908,7 @@ export function PatientsView({
             onSetError={setError}
             onNotice={setNotice}
             followupFocus={followupFocus}
+            followupOpen={detail.id === initialPatientId ? initialReminder : null}
             onFocusFollowup={id => setFollowupFocus({ id, token: Date.now() })}
             followupSource={followupSource}
             onClearSource={() => setFollowupSource(null)}
@@ -906,7 +917,7 @@ export function PatientsView({
           />}
           {!activePluginTab && tab === "appointments" && <AppointmentsPanel key={detail.id} patient={detail} />}
           {!activePluginTab && tab === "labs" && <NewLabsNotice key={`${detail.id}-${detail.revision}`} patientId={detail.id} onOpenLabs={null} />}
-          {!activePluginTab && isRecordTab(tab) && <div className="detail-panel"><PatientDashboard key={`${detail.id}-${tab}`} patient={detail} session={session} followups={followups} view={tab === "clinical" ? "diagnoses" : tab} focusFile={sourceFocus} focusLab={labFocus?.patientId === detail.id ? labFocus : null} editRequest={clinicalEditRequest} onEditRequestHandled={() => setClinicalEditRequest(null)} onClinical={openRecordTab} onChanged={refreshPatient} onError={setError} onOpenWorkspace={onOpenWorkspace} onView={onView} modelConfigured={Boolean(config?.modelConfigured)} riskPanel={riskActive ? <RiskList
+          {!activePluginTab && isRecordTab(tab) && <div className="detail-panel"><PatientDashboard key={`${detail.id}-${tab}`} patient={detail} session={session} followups={followups} view={tab === "clinical" ? "diagnoses" : tab} focusFile={sourceFocus} focusLab={labFocus?.patientId === detail.id ? labFocus : null} editRequest={clinicalEditRequest} onEditRequestHandled={() => setClinicalEditRequest(null)} onClinical={openRecordTab} onChanged={refreshPatient} onError={setError} onOpenWorkspace={onOpenWorkspace} onAddMaterial={detail.archived ? null : addMaterial} onView={onView} modelConfigured={Boolean(config?.modelConfigured)} riskPanel={riskActive ? <RiskList
                 alerts={[...risks].sort(
                   (a, b) =>
                     (a.status === "active" ? 0 : 1) -
@@ -918,7 +929,7 @@ export function PatientsView({
                 draftBlocked={config?.modelConfigured ? "" : "需先连接模型才能生成处理建议草稿"}
                 onDraft={(r) =>
                   onOpenWorkspace(session.id, {
-                    draft: `请针对风险「${r.title}」生成处理建议草稿：${r.message} 只使用本病例材料内信息并保留来源，结论待医生复核。`,
+                    draft: `请针对风险「${r.title}」生成处理建议草稿：${r.message} 只使用本病例资料内信息并保留来源，结论待医生复核。`,
                   })
                 }
                 onAck={async (r) => {
@@ -952,8 +963,8 @@ export function PatientsView({
         />
       )}
       {reviewProposal && detail && <PatientProposalModal patient={detail} proposal={reviewProposal} busy={proposalBusy} error={error} onClose={() => setReviewProposal(null)} onConfirm={(payload) => resolveProposal(reviewProposal, "confirm", payload)} onReject={() => resolveProposal(reviewProposal, "reject")} />}
-      {modal === "import-patients" && <PatientImportModal onClose={() => setModal(null)} onImported={async (result) => { await refresh(); setModal(null); setNotice(`已导入 ${result.count} 位患者，打开档案即可继续补充病例材料。`); }} onOpenPatient={(id) => { setModal(null); openPatient(id).catch((err) => setError(err.message)); refresh().catch(() => {}); }} />}
-      {modal === "import-labs" && <LabImportModal onClose={() => setModal(null)} onImported={async (result) => { await refresh(); setNotice(`已为 ${result.proposals.length} 位患者生成检验提案。打开患者档案点「核对」确认写入，或在「待确认」中逐条处理。`); }} />}
+      {modal === "import-patients" && <PatientImportModal onClose={() => setModal(null)} onImported={async (result) => { await refresh(); setModal(null); setNotice(`已导入 ${result.count} 位患者，打开档案即可继续补充病例资料。`); }} onOpenPatient={(id) => { setModal(null); openPatient(id).catch((err) => setError(err.message)); refresh().catch(() => {}); }} />}
+      {modal === "import-labs" && <LabImportModal onClose={() => setModal(null)} onImported={async (result) => { await refresh(); setNotice(`已为 ${result.proposals.length} 位患者生成检验提案。打开患者档案点「核对」确认写入，或在「待确认」中逐条处理。`); }} onApplied={async ({ ok }) => { await refresh().catch(() => {}); setNotice(`检验结果已写入 ${ok} 位患者的档案。`); }} />}
       {modal === "edit-patient" && detail && <PatientIdentityModal patient={detail} onClose={() => setModal(null)} onSaved={async () => { await refreshPatient(); setModal(null); setNotice("基本信息已保存"); }} />}
       {bulkConfirm && <Modal title={`归档 ${selected.size} 位患者`} onClose={() => { if (!bulkBusy) setBulkConfirm(false); }}>
         <div className="modal-form">

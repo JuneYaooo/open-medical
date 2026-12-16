@@ -889,6 +889,32 @@ export class FollowUpManager {
       return record;
     });
   }
+  // 已完成的随访整理成一份文本资料，供「按资料核对档案」使用；
+  // 档案本身不在这里改，更新仍以提案形式交医生确认。
+  chartNote(id) {
+    identifier(id);
+    const row = this.store.db.prepare("SELECT data FROM reminders WHERE id=?").get(id);
+    check(row, "NOT_FOUND", "随访记录不存在", 404);
+    const record = JSON.parse(row.data);
+    const outcome = record.outcome;
+    check(outcome?.status === "completed", "INVALID_INPUT", "只有已完成的随访可以更新到档案");
+    const clinical = outcome.clinical || {};
+    check([outcome.note, ...Object.values(clinical)].some((value) => String(value || "").trim()), "INVALID_INPUT", "这次随访没有可更新到档案的内容");
+    const day = String(outcome.contactedAt || outcome.recordedAt || "").slice(0, 10);
+    const method = { phone: "电话", in_person: "面谈", wechat: "微信", wecom: "企业微信", other: "其他" }[outcome.contactMethod] || "";
+    const text = [
+      `随访记录：${record.title || "随访"}`,
+      `联系时间：${day}${method ? `（${method}）` : ""}`,
+      clinical.symptoms && `症状与不适：${clinical.symptoms}`,
+      clinical.medications && `用药情况：${clinical.medications}`,
+      clinical.results && `检查检验结果：${clinical.results}`,
+      clinical.plan && `后续计划：${clinical.plan}`,
+      outcome.note && `随访记录原文：${outcome.note}`,
+      ...(outcome.addenda || []).map((entry) => `补充：${entry.note}`),
+    ].filter(Boolean).join("\n");
+    const title = String(record.title || "随访").replace(/[\\/:*?"<>|\s]+/g, "").slice(0, 40);
+    return { patientId: record.patientId, name: `随访记录-${day}-${title}.txt`, text };
+  }
   completeReminder(id, input = {}) {
     identifier(id);
     return sqliteTransaction(this.store.db, () => {

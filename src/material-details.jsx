@@ -27,13 +27,13 @@ function MaterialImage({ sessionId, artifactId, name, onZoom }) {
 
 const METHOD_LABELS = { 'local-ocr': '本地识别', vision: '视觉模型', 'pdf-text': 'PDF 文字层' };
 
-// 未识别的图片材料正文是给 Agent 的索引指令（session-bridge 生成），
+// 未识别的图片资料正文是给 Agent 的索引指令（session-bridge 生成），
 // 不是 OCR 结果；医生界面上必须显示占位说明而不是这段内部指令。
 const AGENT_INDEX_MARK = '本条索引不是 OCR 结果';
 const displayText = (text) => ((text || '').includes(AGENT_INDEX_MARK) ? '' : text);
 const INDEX_PLACEHOLDER = '这份图片还没有识别文字。点下方「用识别模型重新识别并整理」开始识别；识别前可直接点开原图核对。';
 
-// 质量等级：优先读服务端在识别时算好的分，旧材料没有分时按同一算法现算兜底。
+// 质量等级：优先读服务端在识别时算好的分，旧资料没有分时按同一算法现算兜底。
 export function materialQualityLevel(file) {
   const stored = file?.extraction?.ocr?.quality?.level;
   if (stored) return stored;
@@ -57,11 +57,11 @@ export function MaterialDetails({ file, sessionId, visionSupported = null, onCha
     return () => onEditingChange?.(false);
   }, [editing, busy, onEditingChange]);
   const e = file.extraction;
-  // 纯文本材料（txt/md/csv/json）没有 extraction：保留原来的「查看文字内容」折叠块。
+  // 纯文本资料（txt/md/csv/json）没有 extraction：保留原来的「查看文字内容」折叠块。
   if (!e) return <><details open={open} onToggle={event => setOpen(event.currentTarget.open)}><summary>查看文字内容</summary><pre>{file.text || '暂无可读取文字'}</pre></details>{!open && preview && <p className="file-preview">{preview}</p>}</>;
   const images = e.type === 'image' ? [{ artifactId: e.artifactId }] : e.pageImages || [];
   const label = e.type === 'image' ? '图片 · 可核对原图与识别文字'
-    : e.type === 'text' ? '文本材料 · 已由医生修正'
+    : e.type === 'text' ? '文本资料 · 已由医生修正'
     : e.type === 'docx_text' ? 'Word 抽取文本 · 未保存原件'
     : e.type === 'xlsx_text' ? 'Excel 抽取文本 · 保留工作表与单元格 · 未保存原件'
     : `PDF · ${e.pageCount} 页 · ${images.length ? `${images.length} 页扫描图记录` : '抽取文本'} · 未保存 PDF 原件`;
@@ -73,11 +73,11 @@ export function MaterialDetails({ file, sessionId, visionSupported = null, onCha
 
   const reprepare = async () => {
     setBusy(true);
-    onChanged?.('正在重新识别这份材料，通常需要十几秒到一分钟，请保持页面打开…');
+    onChanged?.('正在重新识别这份资料，通常需要十几秒到一分钟，请保持页面打开…');
     try {
       const outcome = await api(`/api/sessions/${sessionId}/files/${file.id}/prepare`, 'POST', { force: true, preferVision: true, refreshRecord: true });
       if (outcome.refreshError) onError?.(`重新识别完成，但发起病历重新整理失败：${outcome.refreshError}`);
-      else if (outcome.refresh) onChanged?.(`已用识别模型重新识别「${file.name}」，正在按新文本重新整理病历，完成后可在工作区查看提案。`);
+      else if (outcome.refresh) onChanged?.(`已用识别模型重新识别「${file.name}」，正在按新文本重新整理病历，有出入的条目会列在患者页上方等你核对。`);
       else onChanged?.();
     } catch (error) { onError?.(error.message); }
     finally { setBusy(false); }

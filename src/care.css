@@ -222,3 +222,5 @@ ul.ext-builtin-skills p { margin:4px 0 0; }
 .appointment-form .appointment-previsit { grid-column:1 / -1; flex-direction:row; flex-wrap:wrap; align-items:center; gap:6px 8px; font-size:var(--meta-size, 14px); }
 .appointment-form .appointment-previsit input { width:auto; padding:0; }
 .appointment-form .appointment-previsit small { color:var(--muted); }
+.followup-date-chips { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; }
+.followup-date-chips button[aria-pressed="true"] { font-weight: 600; text-decoration: underline; }

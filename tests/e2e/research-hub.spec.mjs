@@ -30,3 +30,24 @@ test("研究页：本机数据概况、提问、各阶段入口", async ({ page 
   await expect(page.getByRole("heading", { level: 1, name: "个案报告写作" })).toBeVisible();
   await expect(page.getByLabel("任务内容")).toHaveValue(/个案报告/);
 });
+
+test("研究页：不连模型按条件找患者，结果可导出、可加入分组", async ({ page }) => {
+  await open(page, "/?view=study");
+  const finder = page.getByRole("region", { name: "按条件找患者" });
+  // 常用条件写的是“糖化血红蛋白”，档案里记的是 HbA1c，两种写法应认成同一项。
+  await finder.getByRole("button", { name: "糖化血红蛋白 > 7" }).click();
+  const table = finder.getByRole("table");
+  await expect(table.getByRole("button", { name: "示例·李婉珍" })).toBeVisible();
+  await capture(page, "41-research-find-patients.png", { scroll: ".work-directory" });
+
+  const [download] = await Promise.all([page.waitForEvent("download"), finder.getByRole("button", { name: "导出当前名单（表格）" }).click()]);
+  expect(download.suggestedFilename()).toMatch(/\.csv$/);
+
+  await finder.getByPlaceholder("分组名").fill("糖化未达标");
+  await finder.getByRole("button", { name: "加入分组", exact: true }).click();
+  await expect(finder.getByText(/已把 \d+ 位加入分组「糖化未达标」/)).toBeVisible();
+
+  // 侧栏的首页入口回到今天的待办。
+  await page.getByRole("navigation", { name: "主要业务" }).getByRole("button", { name: "首页" }).click();
+  await expect(page.getByRole("region", { name: "今天" })).toBeVisible();
+});

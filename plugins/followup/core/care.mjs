@@ -46,7 +46,7 @@ function localDue(startDate, dayOffset, time) {
 // follow-up campaigns. Deterministic code owns every side effect; the model
 // only classifies, drafts and summarizes.
 export class CareEngine {
-  constructor({ store, patients, followups, wecom, wecomApi = null, vault, guidelines, patientBrief, provider = () => null,
+  constructor({ store, patients, followups, wecom, wecomApi = null, vault, guidelines, patientBrief, provider = () => null, syncToChart = null,
     fetch: fetchImpl = fetch, now = Date.now, intervalMs = 20000, kfPollMs = 60000, directorySync = true, env = process.env } = {}) {
     this.store = store;
     this.db = store.db;
@@ -55,6 +55,7 @@ export class CareEngine {
     this.guidelines = guidelines;
     this.patientBrief = patientBrief;
     this.provider = provider;
+    this.syncToChart = syncToChart;
     this.now = now;
     this.intervalMs = intervalMs;
     // Without a public callback URL the desktop polls 微信客服; null disables.
@@ -639,6 +640,11 @@ export class CareEngine {
     for (const id of messageIds) {
       const state = this.message(id).state;
       if (state && ["recorded", "drafted"].includes(state.status)) this.setState(id, { status: "handled" });
+    }
+    // 患者在回复里报了用药或检验：按这次随访核对档案，有出入的条目交医生确认。
+    if (this.syncToChart && this.modelReady() && (result.medications || result.results)) {
+      try { this.syncToChart(this.followups.chartNote(record.id)); }
+      catch (error) { this.lastError = `随访内容更新到档案未完成：${error.message}`; }
     }
     if (result.needsDoctor) this.createAlert({ patientId: c.patientId, messageId: messageIds.at(-1), key: `campaign:${c.id}:${step.id}:review:${seq}`, level: "attention", reason: `随访回复需医生关注：${result.reason || result.summary.slice(0, 80)}` });
     this.store.audit(this.patients.row(c.patientId).sessionId, "care.campaign.step.recorded", { campaignId: c.id, stepId: step.id, recordId: record.id, seq });

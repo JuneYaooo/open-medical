@@ -79,3 +79,17 @@ test("今日待办：未定时间的复诊排在定时复诊之后，带时间�
   assert.ok(ids.includes("schedule:f2"), "没有对应复评行时随访照常显示");
   assert.ok(result.items.every((item) => !("covers" in item)), "covers 不出现在对外行数据里");
 });
+
+test("补记已过期的复诊：须明确 allowPast，保存后作为未登记结果的复诊进入今日待办", () => {
+  const { store, schedule, now } = setup();
+  assert.throws(() => schedule.create("p2", { date: "2026-03-03" }), /不能早于今天/);
+  assert.throws(() => schedule.create("p2", { date: "2024-03-03", allowPast: true }), /最多早于今天一年/);
+  const late = schedule.create("p2", { date: "2026-03-03", reason: "高血压复诊", allowPast: true });
+  assert.equal(late.status, "scheduled");
+  const overview = new DoctorOverview(store, { list: () => [] }, { schedule }).read({ kind: "visit", now: now() });
+  const item = overview.items.find((entry) => entry.appointmentId === late.id);
+  assert.equal(item.title, "复诊未登记到诊情况");
+  assert.equal(item.action.label, "登记结果");
+  // 过期的复诊可以直接登记未到诊。
+  assert.equal(schedule.update(late.id, { status: "missed" }).status, "missed");
+});

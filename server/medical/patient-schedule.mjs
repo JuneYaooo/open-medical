@@ -78,7 +78,11 @@ export class PatientSchedule {
         }
       }
       check(!patient.archived, "PATIENT_ARCHIVED", "已归档患者不能预约复诊", 409);
-      check(value.date >= this.today(), "INVALID_INPUT", "复诊日期不能早于今天");
+      // A past date is how a doctor records "was due back last week and never
+      // came": it must be asked for explicitly, and it lands on the agenda as a
+      // visit with no recorded outcome.
+      const earliest = input.allowPast === true ? localDate(Date.parse(`${this.today()}T12:00:00`) - 366 * 86400000) : this.today();
+      check(value.date >= earliest, "INVALID_INPUT", input.allowPast === true ? "补记的复诊日期最多早于今天一年" : "复诊日期不能早于今天");
       const at = new Date(this.now()).toISOString();
       const item = { id: randomUUID(), patientId: patient.id, ...value, status: "scheduled", note: "", createdAt: at, updatedAt: at, history: [] };
       this.db.prepare("INSERT INTO appointments VALUES (?,?,?,?,?)").run(item.id, item.patientId, item.date, item.status, JSON.stringify(item));

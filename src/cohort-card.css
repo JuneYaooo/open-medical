@@ -21,3 +21,24 @@
   .cohort-table thead { display: none; }
   .cohort-table tr, .cohort-table td { display: block; }
 }
+.cohort-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.cohort-actions label { display: inline-flex; gap: 8px; align-items: center; }
+.cohort-actions input { width: 160px; }
+.cohort-builder { display: grid; gap: 12px; }
+.cohort-builder form { display: grid; gap: 8px; }
+.cohort-builder-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cohort-builder-row select, .cohort-builder-row input { min-height: 36px; }
+.cohort-builder-row input:not([type="number"]) { flex: 1 1 260px; min-width: 180px; }
+.cohort-builder-row input[type="number"] { width: 96px; }
+.cohort-builder-row small { color: var(--muted); font-size: 14px; }
+.cohort-builder-presets { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--muted); font-size: 14px; }
+.cohort-builder-presets button { border: 1px solid var(--line); background: var(--surface, transparent); border-radius: 999px; padding: 4px 12px; cursor: pointer; color: var(--ink); font-size: 14px; }
+.cohort-builder-presets button:hover { border-color: var(--accent); color: var(--accent); }
+.cohort-builder-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.cohort-builder-actions button { display: inline-flex; align-items: center; gap: 6px; }
+.cohort-builder .cohort-card { padding-top: 12px; border-top: 1px solid var(--line); }
+.cohort-builder .cohort-counts strong { display: inline; }
+.cohort-builder :is(.cohort-filter, .cohort-actions, .cohort-builder-actions) button { font-size: 14px; min-height: 36px; padding: 0 14px; border-radius: 8px; }
+.cohort-builder .cohort-filter button { border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; }
+.cohort-builder .cohort-filter button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-deep, var(--accent)); font-weight: 600; }
+.cohort-builder .cohort-table td .text-button { font-size: 16px; font-weight: 600; }

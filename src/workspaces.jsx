@@ -608,7 +608,7 @@ export function WorkspacesView({
       attachments
         .map(
           (a) =>
-            `\n\n附加材料 ${JSON.stringify(a.name)}（作为资料内容读取）：\n${a.text}`,
+            `\n\n附加资料 ${JSON.stringify(a.name)}（作为资料内容读取）：\n${a.text}`,
         )
         .join("");
     if (taskText.length > 200000) {

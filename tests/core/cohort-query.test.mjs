@@ -95,3 +95,18 @@ test("助手用一句话筛患者：模型只拿到编号和依据，界面接�
   assert.equal(ui.status, 200);
   assert.equal(ui.body.rows[0].name, "赵一");
 });
+
+test("久未就诊与两个字的病名：按末次就诊天数判断，没有就诊记录列为待核对", () => {
+  const spec = normalizeCohortSpec({ title: "房颤且超过 90 天没来", conditions: [
+    { label: "房颤", kind: "include", field: "diagnosis", terms: ["房颤", "心房颤动"] },
+    { label: "超过 90 天没来", kind: "include", field: "visit", olderThanDays: 90 },
+  ] });
+  const af = { diagnoses: [{ name: "阵发性房颤", status: "confirmed" }] };
+  const lapsed = evaluatePatient(spec, patient("a", { ...af, visits: [{ date: "2026-03-01", reason: "复诊" }, { date: "2026-06-30", reason: "复诊" }] }), NOW);
+  assert.equal(lapsed.status, "match");
+  assert.match(lapsed.results[1].evidence, /末次就诊 2026-06-30/);
+  assert.equal(evaluatePatient(spec, patient("b", { ...af, visits: [{ date: "2026-10-01", reason: "复诊" }] }), NOW).status, "mismatch");
+  assert.equal(evaluatePatient(spec, patient("c", af), NOW).status, "unclear");
+  assert.equal(evaluatePatient(spec, patient("d", { visits: [{ date: "2026-01-01", reason: "复诊" }] }), NOW).status, "mismatch", "2型糖尿病不是房颤");
+  assert.throws(() => normalizeCohortSpec({ title: "x", conditions: [{ label: "x", kind: "include", field: "visit" }] }), /olderThanDays/);
+});

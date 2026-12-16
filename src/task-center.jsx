@@ -26,7 +26,7 @@ export function TaskCenter({ session, fileIds, config, onSandbox, onChanged, onM
     [busy, setBusy] = useState(false);
   const [name, setName] = useState("医疗资料定期整理"),
     [message, setMessage] = useState(
-      "请整理当前材料的病历时间线，保留原文来源。",
+      "请整理当前资料的病历时间线，保留原文来源。",
     ),
     [runAt, setRunAt] = useState(initialTime),
     [interval, setIntervalValue] = useState("0"),
@@ -179,7 +179,7 @@ export function TaskCenter({ session, fileIds, config, onSandbox, onChanged, onM
             )}
             <p className="muted">
               固定使用当前选中的 {fileIds.length}{" "}
-              份材料；新增材料不会自动加入。修改材料或模型服务后需重新创建模型计划。
+              份资料；新增资料不会自动加入。修改资料或模型服务后需重新创建模型计划。
             </p>
             {aiGranted && <p><AiConsentNote /></p>}
             {!aiGranted && <label className="task-check">
@@ -189,7 +189,7 @@ export function TaskCenter({ session, fileIds, config, onSandbox, onChanged, onM
                 disabled={!config?.modelConfigured}
                 onChange={(e) => setConsent(e.target.checked)}
               />
-              我已核对任务及选中材料，授权该计划按上述频率重复发送给当前模型服务，直至暂停或删除。
+              我已核对任务及选中资料，授权该计划按上述频率重复发送给当前模型服务，直至暂停或删除。
             </label>}
             <button
               className="primary"

@@ -1,3 +1,4 @@
+import { QUICK_DATE_CHIPS, quickDateTime } from "../../../shared/quick-dates.mjs";
 import { followupDate } from "../../../shared/followup-display.mjs";
 import { useRef, useState } from "react";
 import { Modal } from "../../../src/components";
@@ -152,6 +153,12 @@ export function FollowupModal({ patientId, job, source, existingSourceJob, onVie
               value={form.firstDueAt}
               onChange={set("firstDueAt")}
             />
+            <span className="followup-date-chips" role="group" aria-label="首次随访快捷时间">
+              {QUICK_DATE_CHIPS.map(([label, days, months]) => {
+                const value = quickDateTime(days, months);
+                return <button key={label} type="button" className="text-button" aria-pressed={form.firstDueAt === value} onClick={() => set("firstDueAt")({ target: { value } })}>{label}</button>;
+              })}
+            </span>
           </label>
         </div>
         <label>

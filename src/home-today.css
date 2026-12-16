@@ -25,3 +25,11 @@
 .v6-shell .hub-home .hub-composer-controls { gap: 6px 12px; }
 .v6-shell .hub-home .hub-composer-controls :is(.hub-patient-picker select, .attach-button, .tb-item) { font-size: var(--small-size, 13px); color: var(--muted); }
 .v6-shell .hub-home .hub-composer-controls .tb-item b { color: var(--ink); }
+.home-upcoming { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.home-upcoming h3 { margin: 0 0 4px; font-size: var(--meta-size, 14px); font-weight: 650; color: var(--muted); }
+.home-upcoming h3 span { font-weight: 500; }
+.home-upcoming ul { list-style: none; margin: 0; padding: 0; }
+.home-upcoming li > button { display: grid; grid-template-columns: 110px minmax(90px, 180px) minmax(0, 1fr); gap: 16px; width: 100%; padding: 7px 0; border: 0; background: transparent; text-align: left; color: var(--ink); cursor: pointer; font-size: var(--meta-size, 14px); }
+.home-upcoming li > button:hover { background: var(--accent-soft); }
+.home-upcoming time, .home-upcoming li span { color: var(--muted); }
+.home-upcoming li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

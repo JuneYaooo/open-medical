@@ -7,7 +7,7 @@ import { FLAG_ARROW, FLAG_LABEL, labFlag } from '../shared/lab-flags.mjs';
 import { LabSparkline } from './lab-sparkline';
 import './patient-labs.css';
 
-export function PatientLabs({ patient, session, focusLab, onChanged, onError, onClinical, onOpenWorkspace, onEdit, Plot, citedFileName }) {
+export function PatientLabs({ patient, session, focusLab, onChanged, onError, onClinical, onOpenWorkspace, onAddMaterial, onEdit, Plot, citedFileName }) {
   const riskActive = usePluginActive('risk-rules');
   const [display, setDisplay] = useState(patient.labDisplay || { revision: 0 });
   const [displayBusy, setDisplayBusy] = useState(false);
@@ -108,14 +108,16 @@ export function PatientLabs({ patient, session, focusLab, onChanged, onError, on
   // Without a saved order, abnormal results lead; a doctor's own order always wins.
   const ordered = display.order?.length ? visibleLabs : visibleLabs.map((group, index) => ({ group, index })).sort((a, b) => Number(isAbnormal(b.group.key)) - Number(isAbnormal(a.group.key)) || a.index - b.index).map(entry => entry.group);
   const abnormalGroups = ordered.filter(group => isAbnormal(group.key));
+  const unjudged = ordered.filter(group => !flags.get(group.key)?.flag).length;
   const matchingLabs = ordered.filter(group => group.key === focusKey || `${group.item} ${group.unit}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   return <section className="patient-labs" aria-label="检验结果">
     <header className="labs-heading">
-      <div><h2>检验结果</h2><span className="muted">{groups.length} 项指标 · {patient.labs?.length || 0} 条记录{abnormalGroups.length ? '' : groups.length ? ' · 最新结果未见超出参考范围' : ''}</span></div>
+      <div><h2>检验结果</h2><span className="muted">{groups.length} 项指标 · {patient.labs?.length || 0} 条记录{abnormalGroups.length ? '' : groups.length ? unjudged ? ` · 有参考范围的结果未见异常，${unjudged} 项没有参考范围无法判断` : ' · 最新结果未见超出参考范围' : ''}</span></div>
       <div className="labs-header-actions">
-        <button className="secondary" disabled={patient.archived} onClick={onEdit}>添加检验</button>
+        {onAddMaterial && <button className="primary" onClick={onAddMaterial}>上传检验报告</button>}
+        <button className="secondary" disabled={patient.archived} onClick={onEdit}>手动添加</button>
         <details className="labs-menu"><summary>更多</summary><div className="labs-menu-content">
-          <button className="text-button" disabled={patient.archived} onClick={()=>onOpenWorkspace(session.id, {tab:'materials'})}>添加报告资料</button>
+          {!onAddMaterial && <button className="text-button" disabled={patient.archived} onClick={()=>onOpenWorkspace(session.id, {tab:'materials'})}>添加报告资料</button>}
           <button className="text-button" onClick={onEdit}>编辑记录</button>
           <button className="text-button" onClick={()=>onOpenWorkspace(session.id, {draft: `请帮我调整当前患者的检验趋势展示习惯（患者 ID：${patient.id}）。先读取当前展示偏好和指标，我想调整：`})}>和 AI 调整展示</button>
           <button className="text-button" disabled={displayBusy} onClick={()=>saveDisplay({reset:true})}>恢复默认展示</button>

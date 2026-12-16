@@ -24,7 +24,8 @@ export function PostVisitNextStep({ step, onPatient, onOpenTask, modelConfigured
   return <div className="post-visit-next" role="status">
     <div><b>已登记{step.patientName}到诊</b><small>接下来通常要做：</small>{error && <span className="form-error" role="alert">{error}</span>}</div>
     <div className="toolbar-actions">
-      {onOpenTask && <button className="primary" disabled={preparing} onClick={postVisitNotes}>{preparing ? "正在读取档案…" : "准备诊后文书"}</button>}
+      <button className={modelConfigured ? "secondary" : "primary"} onClick={() => onPatient({ id: step.patientId, tab: "visits" })}>记录本次看诊</button>
+      {onOpenTask && <button className={modelConfigured ? "primary" : "secondary"} disabled={preparing} onClick={postVisitNotes}>{preparing ? "正在读取档案…" : "准备诊后文书"}</button>}
       <button className="secondary" onClick={() => onPatient({ id: step.patientId, tab: "appointments" })}>约下次复诊</button>
       {followupActive && <button className="secondary" onClick={() => onPatient({ id: step.patientId, tab: "followups" })}>安排随访</button>}
       <button className="icon-button" aria-label="关闭下一步提示" onClick={onClose}><X size={15} /></button>

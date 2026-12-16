@@ -10,7 +10,11 @@ const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const PUBMED_MIN_GAP_MS = 400; // NCBI allows 3 req/s; stay below it.
 
 // Publication-type → evidence hint. Advisory only, never a quality verdict.
+// 撤稿与预印本排在最前：医生最需要先看到「这篇不能直接用」。
 const EVIDENCE_HINTS = [
+  ["retracted publication", "已撤稿"],
+  ["retraction of publication", "撤稿声明"],
+  ["preprint", "预印本·未经同行评审"],
   ["meta-analysis", "Meta 分析"],
   ["systematic review", "系统评价"],
   ["randomized controlled trial", "RCT"],
@@ -20,11 +24,12 @@ const EVIDENCE_HINTS = [
   ["review", "综述"],
   ["case reports", "病例报告"],
 ];
-const evidenceHints = (pubTypes = []) => {
-  const joined = pubTypes.join(" ").toLowerCase();
-  return EVIDENCE_HINTS.filter(([key]) => joined.includes(key)).map(
-    ([, label]) => label,
-  );
+export const evidenceHints = (pubTypes = [], { source = "" } = {}) => {
+  // Europe PMC 的 PPR 来源都是预印本，出版类型里不一定写 preprint。
+  const joined = [...pubTypes, source === "PPR" ? "preprint" : ""].join(" ").toLowerCase();
+  const hints = [...new Set(EVIDENCE_HINTS.filter(([key]) => joined.includes(key)).map(([, label]) => label))];
+  // 系统评价、Meta 分析的出版类型里也含 review，不再重复标「综述」。
+  return hints.some((hint) => hint === "系统评价" || hint === "Meta 分析") ? hints.filter((hint) => hint !== "综述") : hints;
 };
 
 export class LiteratureService {
@@ -255,7 +260,7 @@ export class LiteratureService {
         .slice(0, 6),
       authorCount: (item.authorString || "").split(",").length,
       pubTypes: item.pubTypeList?.pubType || [],
-      hints: evidenceHints(item.pubTypeList?.pubType || []),
+      hints: evidenceHints(item.pubTypeList?.pubType || [], { source: item.source }),
       isOpenAccess: item.isOpenAccess === "Y",
     }));
   }
@@ -289,7 +294,7 @@ export class LiteratureService {
         .map((m) => (typeof m === "string" ? m : String(m)))
         .slice(0, 20),
       pubTypes: item.pubTypeList?.pubType || [],
-      hints: evidenceHints(item.pubTypeList?.pubType || []),
+      hints: evidenceHints(item.pubTypeList?.pubType || [], { source: item.source }),
       isOpenAccess: item.isOpenAccess === "Y",
       license: item.license || null,
       note: "题录、摘要与主题词来自 Europe PMC；导入仅包含题录与摘要，不下载全文。",

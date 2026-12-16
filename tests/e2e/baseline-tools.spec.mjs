@@ -24,9 +24,13 @@ test("资料与工具目录", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "资料与工具", exact: true }),
   ).toBeVisible();
+  // 科研工具只在「研究」页出现，这里只列临床工具。
+  await expect(
+    page.getByRole("heading", { name: "临床速查", exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "文献研究", exact: true }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(page.getByLabel("搜索工具")).toBeVisible();
   await expect(page.locator(".directory-tools article").first()).toBeVisible();
 

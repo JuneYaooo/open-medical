@@ -14,7 +14,7 @@
 
 **中文** · [English](README_EN.md)
 
-[观看演示](#产品演示) · [快速开始](#快速开始) · [使用指南](docs/DOCTOR_WORKBENCH_GUIDE.md) · [文档导航](#文档导航)
+**[下载桌面版](https://github.com/JuneYaooo/open-medical/releases)** · [观看演示](#产品演示) · [快速开始](#快速开始) · [使用指南](docs/DOCTOR_WORKBENCH_GUIDE.md) · [文档导航](#文档导航)
 
 </div>
 
@@ -50,7 +50,18 @@ Open Medical 是面向医生的开源桌面 Agent，运行于 macOS / Windows。
 
 ## 快速开始
 
-已有桌面包时，macOS 打开 `Open Medical.app`，Windows 从完整便携目录运行 `Open Medical.exe`。应用会自动启动本地运行时，无需打开浏览器或手动启动服务。
+### 下载桌面版
+
+到 [Releases 页面](https://github.com/JuneYaooo/open-medical/releases) 下载对应系统的安装包，不需要另装 Node.js：
+
+| 系统 | 文件 |
+| :--- | :--- |
+| macOS（Apple 芯片） | `Open-Medical-<版本>-mac-arm64.dmg`，打开后把 `Open Medical.app` 拖进「应用程序」 |
+| Windows 10/11 x64 | `Open-Medical-<版本>-win-x64.zip`，完整解压后运行 `Open Medical.exe` |
+
+安装包没有经过 Apple 公证或 Windows 代码签名，首次打开被拦截时的处理方法写在每个版本的说明里。应用会自动启动本地运行时，无需打开浏览器或手动启动服务。
+
+### 从源码启动
 
 从源码启动需要 **Node.js ≥ 22.18** 和 npm：
 

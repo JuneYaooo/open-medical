@@ -117,3 +117,11 @@ test("literature：停用后接口 404、工具不注册，数据仍在", async 
     false,
   );
 });
+
+test("literature：撤稿、预印本排在最前，系统评价不重复标综述", async () => {
+  const { evidenceHints } = await import("../server/literature.mjs");
+  assert.deepEqual(evidenceHints(["Journal Article", "Retracted Publication", "Randomized Controlled Trial"]), ["已撤稿", "RCT"]);
+  assert.deepEqual(evidenceHints(["Preprint"], { source: "PPR" }), ["预印本·未经同行评审"]);
+  assert.deepEqual(evidenceHints(["Systematic Review", "Meta-Analysis", "Review"]), ["Meta 分析", "系统评价"]);
+  assert.deepEqual(evidenceHints(["Review"]), ["综述"]);
+});

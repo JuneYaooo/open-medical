@@ -248,9 +248,9 @@ export function ToolDirectory({ config, onNavigate, onProjects, onModelSettings 
       <header className="directory-heading">
         <div>
           <h1>资料与工具</h1>
-          <p>{medical ? "不针对某位患者、需要时随手打开的查询与科研工具；也可以直接在任务里让助手调用。" : "文档、检索与项目工具；也可以直接在任务里让助手调用。"}</p>
+          <p>{medical ? "不针对某位患者、需要时随手打开的临床查询工具；也可以直接在任务里让助手调用。文献、临床试验和科研统计在「研究」里。" : "文档、检索与项目工具；也可以直接在任务里让助手调用。"}</p>
         </div>
-        {medical && <div className="om-page-actions"><button className="om-link" onClick={() => onNavigate("examples")}>查看示例资料与任务 →</button></div>}
+        {medical && <div className="om-page-actions"><button className="om-link" onClick={() => onNavigate("study")}>去研究页 →</button><button className="om-link" onClick={() => onNavigate("examples")}>查看示例资料与任务 →</button></div>}
       </header>
       <div className="directory-toolbar">
         <div className="directory-filters">
@@ -268,7 +268,7 @@ export function ToolDirectory({ config, onNavigate, onProjects, onModelSettings 
           <Search size={17} />
           <input
             aria-label="搜索工具"
-            placeholder={medical ? "搜索，如量表、文献、统计" : "搜索功能，如文档、检索"}
+            placeholder={medical ? "搜索，如量表、检验、编码" : "搜索功能，如文档、检索"}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -280,14 +280,15 @@ export function ToolDirectory({ config, onNavigate, onProjects, onModelSettings 
           <div className="directory-tools">{group.rows.map(renderEntry)}</div>
         </section>
       ))}
-      {!rows.length && <p className="directory-empty">没有找到匹配工具。</p>}
+      {!rows.length && <p className="directory-empty">没有找到匹配工具。{medical && <>文献、临床试验和科研统计在 <button type="button" className="text-button" onClick={() => onNavigate("study")}>研究</button> 页。</>}</p>}
     </main>
   );
 }
-// Medical mode: only tools a doctor opens on their own, outside any one
-// patient. Follow-ups live in 今日待办; project and document tools stay in the
+// Medical mode: only clinical tools a doctor opens on their own, outside any
+// one patient. Follow-ups live in 今日待办; project and document tools stay in the
 // general (non-medical) mode.
-const MEDICAL_GROUPS = ["临床", "科研"];
+// 科研工具（文献、试验、统计）在侧栏「研究」里，这里不重复列出。
+const MEDICAL_GROUPS = ["临床"];
 const GROUP_ORDER = ["信息查找", "内容处理", "项目工具"];
 const GROUP_HINT = {
   临床: "量表、检验、编码与病例",

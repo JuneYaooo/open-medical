@@ -5,7 +5,7 @@ import { MATERIAL_CATEGORIES, suggestDocumentDate, documentDateCandidates } from
 import { MaterialDetails } from "./material-details";
 import { api } from "./agent-runtime";
 
-// 旧材料导入时可能没算过日期建议（当时还不支持微信/相机紧凑文件名），
+// 旧资料导入时可能没算过日期建议（当时还不支持微信/相机紧凑文件名），
 // 这里按同一算法现算兜底；仍是「建议」——点采纳才会写入 documentDate。
 const dateSuggestionOf = (file) =>
   file.documentDate ||
@@ -20,6 +20,7 @@ export function PatientMaterialLibrary({
   onChanged,
   onError,
   onOpenWorkspace,
+  onAddMaterial,
 }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
@@ -111,9 +112,9 @@ export function PatientMaterialLibrary({
         <button
           className="text-button"
           disabled={locked}
-          onClick={() => onOpenWorkspace(sessionId, { tab: "materials" })}
+          onClick={() => onAddMaterial ? onAddMaterial() : onOpenWorkspace(sessionId, { tab: "materials" })}
         >
-          添加与整理资料 ↗
+          {onAddMaterial ? "添加资料" : "添加与整理资料 ↗"}
         </button>
       </div>
       {notice && (

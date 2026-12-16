@@ -139,8 +139,8 @@ export function KnowledgeSearch({ collection, onRead, onAsk }) {
             <p>本次结果：{[...new Set(result.hits.flatMap(hit => retrievalMatches(hit, result.query).map(retrievalLabel)))].join("、") || "未返回片段"}。匹配方式不代表医学可信度。</p>
           </details>
           {result.rag?.retrievalError && (
-            <p role="status" className="form-error">
-              {result.rag.retrievalError.message} 本次使用可用的本地检索路径，见各片段的匹配方式。
+            <p role="status" className="muted">
+              这次按关键词检索，结果在下面。按意思相近检索（语义检索）没用上：{result.rag.retrievalError.message}不需要语义检索可以忽略这条。
             </p>
           )}
           <div className="kw-results">
@@ -148,7 +148,7 @@ export function KnowledgeSearch({ collection, onRead, onAsk }) {
               const matches = retrievalMatches(hit, result.query);
               const originalTerms = matches.filter(m => m.original).flatMap(m => m.matchedTerms || []);
               const expandedTerms = matches.filter(m => !m.original).flatMap(m => m.matchedTerms || []);
-              const text = hit.matches?.length ? hit.matches.map(m => m.text).join("\n") : hit.snippet || "";
+              const text = hit.matches?.length ? hit.matches.map((m, index, all) => `${index && m.lineNo > (all[index - 1].endLineNo ?? all[index - 1].lineNo) + 1 ? "⋯⋯\n" : ""}${m.text}`).join("\n") : hit.snippet || "";
               const fragments = highlightFragments(text, originalTerms, expandedTerms);
               return <article key={`${hit.docId}-${hit.startLine}-${i}`}>
                 <header>

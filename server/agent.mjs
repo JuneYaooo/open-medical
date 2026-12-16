@@ -73,6 +73,7 @@ import { DocumentPython } from "./core/document-python.mjs";
 import { AGENT_BROWSER_HEADER, registerSelfPort } from "./core/browser-tools.mjs";
 import { MaterialPrivacy, PrivacySettings, builtinPrivacyService, deidentifyViaService } from "./medical/privacy.mjs";
 import { runCohortQuery } from "./medical/cohort-query.mjs";
+import { spreadsheetText } from "./medical/spreadsheet-text.mjs";
 import { dictionarySummary } from "./medical/research-dataset.mjs";
 import { configureLocalOcrService, imageTextWithFallback, visionTranscriber } from "./core/image-text.mjs";
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -896,6 +897,19 @@ export function createServer(options = {}) {
       },
       isActive: (id = "followup") => pluginHost.isActive(id),
       syncActivation: () => pluginHost.syncActivation(),
+      // 随访内容存进患者资料库，再按这份资料核对档案，生成待医生确认的更新。
+      syncToChart: ({ patientId, name, text }) => {
+        check(providerConfigured(workspaces.provider), "MODEL_REQUIRED", "需先连接模型：在 设置 → 模型与运行 中连接后，才能按随访内容核对档案。", 412);
+        const { sessionId } = patients.row(patientId);
+        let file;
+        try { file = sessionBridge.addMaterial(sessionId, { name, text }); }
+        catch (error) {
+          if (error.code !== "DUPLICATE_FILE") throw error;
+          file = sessionBridge.get(sessionId).files.find((item) => item.name === name);
+          check(file, "DUPLICATE_FILE", "相同内容的随访记录已在资料库中", 409);
+        }
+        return { sessionId, fileId: file.id, ...sessionBridge.refreshRecord(sessionId, { fileIds: [file.id], reason: "随访记录" }) };
+      },
     },
     risks: { evaluatePatient: (patientId) => riskEngine()?.evaluatePatient(patientId) },
     // Dependencies for the generic channel plugin. They are fixed-region
@@ -1625,6 +1639,11 @@ export function createServer(options = {}) {
           sourceSessionId: url.searchParams.get("sourceSessionId") ?? undefined,
           limit, offset,
         });
+        // 卡片上要能看出是哪位患者的提案；姓名只在本机界面显示。
+        if (url.searchParams.get("names") === "1") {
+          const names = new Map(patients.summaries().map((p) => [p.id, p.name]));
+          for (const action of actions) if (action.patientId && names.has(action.patientId)) action.patientName = names.get(action.patientId);
+        }
         return send(res, 200, {
           actions,
           nextOffset: actions.length === limit ? offset + limit : null,
@@ -1831,6 +1850,12 @@ export function createServer(options = {}) {
               : undefined,
           }),
         });
+      // Excel 文件转成表格文本，交给下面的预览接口；不落盘。
+      if (path === "/api/import/spreadsheet-text" && req.method === "POST") {
+        const input = await body(req);
+        check(typeof input?.base64 === "string", "INVALID_IMPORT", "缺少文件内容");
+        return send(res, 200, await spreadsheetText(Buffer.from(input.base64, "base64")));
+      }
       if (path === "/api/patients/import/preview" && req.method === "POST") return send(res, 200, patientImporter.preview((await body(req)).text));
       if (path === "/api/patients/import/commit" && req.method === "POST") return send(res, 201, patientImporter.commit(await body(req)));
       if (path === "/api/patients/lab-import/preview" && req.method === "POST") return send(res, 200, labImporter.preview((await body(req)).text));
@@ -1862,7 +1887,22 @@ export function createServer(options = {}) {
           ...result,
           rows: result.rows.map((row) => {
             const p = byId.get(row.patientId);
-            return { ...row, name: p?.name || "", patientNumber: p?.patientNumber || "", gender: p?.gender || "", birthYear: p?.birthYear || null };
+            const identity = { ...row, name: p?.name || "", patientNumber: p?.patientNumber || "", gender: p?.gender || "", birthYear: p?.birthYear || null };
+            // detail：导出表格用的一人一行摘要，只在本机界面使用。
+            if (input?.detail !== true || !p) return identity;
+            const latestLabs = {};
+            for (const lab of [...(p.labs || [])].sort((x, y) => String(x.date || "").localeCompare(String(y.date || "")))) {
+              if (lab?.item && lab.value !== undefined && lab.value !== "") latestLabs[lab.unit ? `${lab.item}（${lab.unit}）` : lab.item] = lab.value;
+            }
+            return {
+              ...identity,
+              phone: p.phone || "",
+              groups: p.groups || [],
+              diagnoses: (Array.isArray(p.diagnoses) ? p.diagnoses : []).map((d) => (typeof d === "string" ? d : d?.name)).filter(Boolean),
+              medications: (p.medications || []).filter((m) => m?.name && m.status !== "stopped").map((m) => [m.name, m.dose, m.frequency].filter(Boolean).join(" ")),
+              lastVisit: (p.visits || []).map((v) => String(v?.date || "").slice(0, 10)).filter(Boolean).sort().at(-1) || "",
+              latestLabs,
+            };
           }),
         });
       }

@@ -350,7 +350,7 @@ export function ResearchView({ config, onOpenTask, onSettings }) {
               ))}
             </select>
             <select className="grow" aria-label="选择 CSV 数据" value={sourceId} onChange={(e) => { setSourceId(e.target.value); setProfile(null); setTestResult(null); setError(""); }} disabled={busy || uploading || filesLoading || !files.length}>
-              <option value="">{filesLoading ? "正在读取材料…" : !sessionId ? "请上传 CSV 或选择任务" : files.length ? "选择 CSV 数据…" : "该会话没有 CSV 材料"}</option>
+              <option value="">{filesLoading ? "正在读取资料…" : !sessionId ? "请上传 CSV 或选择任务" : files.length ? "选择 CSV 数据…" : "该会话没有 CSV 资料"}</option>
               {files.map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.name}

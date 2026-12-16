@@ -18,6 +18,15 @@ export default function CarePackSuggestion({ patient, followups, onChanged }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  // 入组会一次排入多条提醒，先把具体日期列出来给医生看，确认后才写入。
+  const [previewing, setPreviewing] = useState("");
+  const DAY = 86400000;
+  const nodeDates = (pack) => pack.nodes.map((node) => {
+    const at = new Date(`${startDate}T09:00:00`).getTime() + node.offsetDays * DAY;
+    // 三天内已有别的提醒计划时提示，免得同一件事提醒两次。
+    const near = (followups || []).find((job) => ["active", "running"].includes(job.status) && Math.abs(job.nextDue - at) <= 3 * DAY);
+    return { ...node, at, near };
+  });
   useEffect(() => {
     let alive = true;
     api("/api/p/care-packs/packs").then((result) => alive && setPacks(result.packs || [])).catch(() => alive && setPacks([]));
@@ -31,6 +40,7 @@ export default function CarePackSuggestion({ patient, followups, onChanged }) {
     setBusy(pack.id); setError(""); setNotice("");
     try {
       const applied = await enrollInPack(pack.id, patient.id, startDate);
+      setPreviewing("");
       setNotice(`已按「${pack.name}」入组：排入 ${applied.followups} 个随访节点，加上 ${applied.monitors} 项检验监测${monitorNote(applied)}。下面的提醒计划里可以逐项调整。`);
       await onChanged?.();
     } catch (err) { setError(err.message); }
@@ -56,9 +66,19 @@ export default function CarePackSuggestion({ patient, followups, onChanged }) {
       </div>
       <div className="care-pack-suggestion-actions">
         <label>开始日期<input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} disabled={Boolean(busy)} /></label>
-        <button type="button" className="primary" disabled={Boolean(busy) || !startDate} onClick={() => enroll(pack)}>{busy === pack.id ? "正在入组…" : renewal ? "续一年" : "入组"}</button>
-        <button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => setDismissed((list) => [...list, pack.id])}>暂不需要</button>
+        {previewing === pack.id
+          ? <><button type="button" className="primary" disabled={Boolean(busy) || !startDate} onClick={() => enroll(pack)}>{busy === pack.id ? "正在入组…" : `确认排入 ${pack.nodes.length} 条提醒`}</button>
+            <button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => setPreviewing("")}>取消</button></>
+          : <><button type="button" className="primary" disabled={Boolean(busy) || !startDate} onClick={() => setPreviewing(pack.id)}>{renewal ? "续一年" : "入组"}</button>
+            <button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => setDismissed((list) => [...list, pack.id])}>暂不需要</button></>}
       </div>
+      {previewing === pack.id && startDate && <div className="care-pack-preview" role="group" aria-label="入组后会排入的提醒">
+        <b>确认后会排入这些提醒（仅本机提醒，不会发给患者）：</b>
+        <ul>{nodeDates(pack).map((node) => <li key={node.offsetDays + node.title}>
+          <time>{new Date(node.at).toLocaleDateString("zh-CN")}</time> {node.title}{node.questionnaire ? "（问卷）" : ""}
+          {node.near && <em>和现有的「{node.near.name}」（{new Date(node.near.nextDue).toLocaleDateString("zh-CN")}）日期接近，入组后可以删掉其中一条</em>}
+        </li>)}</ul>
+      </div>}
     </article>)}
   </section>;
 }

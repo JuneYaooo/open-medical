@@ -14,7 +14,7 @@ An open-source desktop agent · Patients & records · Knowledge & tasks
 
 [中文](README.md) · **English**
 
-[Watch the tour](#product-tour) · [Quick start](#quick-start) · [User guide](docs/DOCTOR_WORKBENCH_GUIDE.md) · [Documentation](#documentation)
+**[Download the desktop app](https://github.com/JuneYaooo/open-medical/releases)** · [Watch the tour](#product-tour) · [Quick start](#quick-start) · [User guide](docs/DOCTOR_WORKBENCH_GUIDE.md) · [Documentation](#documentation)
 
 </div>
 
@@ -50,7 +50,18 @@ Open Medical is an open-source desktop agent for doctors, available on macOS and
 
 ## Quick start
 
-With a desktop package, open `Open Medical.app` on macOS or run `Open Medical.exe` from the complete portable folder on Windows. The app starts its local runtime automatically.
+### Download the desktop app
+
+Get the package for your system from the [Releases page](https://github.com/JuneYaooo/open-medical/releases). Node.js is not required.
+
+| System | File |
+| :--- | :--- |
+| macOS (Apple silicon) | `Open-Medical-<version>-mac-arm64.dmg`: open it and drag `Open Medical.app` into Applications |
+| Windows 10/11 x64 | `Open-Medical-<version>-win-x64.zip`: extract the whole folder and run `Open Medical.exe` |
+
+The packages are not notarized by Apple or code-signed for Windows. Each release's notes explain how to open the app if the system blocks it. The app starts its local runtime automatically.
+
+### Run from source
 
 To launch from source, install **Node.js ≥ 22.18** and npm:
 

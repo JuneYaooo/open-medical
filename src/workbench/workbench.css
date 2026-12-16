@@ -58,7 +58,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: calc(10px * var(--text-scale, 1)) !important;
+  font-size: calc(12px * var(--text-scale, 1)) !important;
   padding: 4px 7px !important;
 }
 .wb-composer-tools {
@@ -69,7 +69,7 @@
   padding-bottom: 8px;
 }
 .wb-composer-tools > span {
-  font-size: calc(10px * var(--text-scale, 1));
+  font-size: calc(12px * var(--text-scale, 1));
   color: #7b8578;
 }
 .wb-composer-tools > small {
@@ -84,7 +84,7 @@
   background: #eef2ec;
   border-radius: 5px;
   max-width: 100%;
-  font-size: calc(11px * var(--text-scale, 1));
+  font-size: calc(12px * var(--text-scale, 1));
 }
 .wb-attachment span {
   overflow: hidden;
@@ -104,7 +104,7 @@
   color: var(--desk-muted);
   border-radius: 999px;
   padding: 4px 10px;
-  font-size: calc(11.5px * var(--text-scale, 1));
+  font-size: calc(12px * var(--text-scale, 1));
   cursor: pointer;
 }
 .wb-activity-toggle:hover {
@@ -147,7 +147,7 @@
 }
 .wb-artifacts small {
   display: block;
-  font-size: calc(10px * var(--text-scale, 1));
+  font-size: calc(12px * var(--text-scale, 1));
   color: #7b8578;
 }
 .wb-preview {
@@ -252,7 +252,7 @@
 }
 .wb-status-chip {
   flex-shrink: 0;
-  font-size: calc(10px * var(--text-scale, 1));
+  font-size: calc(12px * var(--text-scale, 1));
   color: #9ab;
   background: #f0f3ee;
   border: 1px solid var(--desk-line);
@@ -269,7 +269,7 @@
   min-width: 220px;
   margin: 0;
   color: #7b8578;
-  font-size: calc(11px * var(--text-scale, 1));
+  font-size: calc(12px * var(--text-scale, 1));
 }@media (max-width: 760px) {}
 
 /* --- Write-scope editor in the authorization panel --- */
@@ -287,7 +287,7 @@
 }
 .wb-write-scope small {
   color: #7b8578;
-  font-size: calc(11px * var(--text-scale, 1));
+  font-size: calc(12px * var(--text-scale, 1));
 }
 
 /* --- Authorization editor under the composer --- */
@@ -300,7 +300,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: calc(11px * var(--text-scale, 1));
+  font-size: calc(12px * var(--text-scale, 1));
   color: #7b8578;
   cursor: pointer;
   padding: 3px 0;
@@ -323,7 +323,7 @@ iframe.wb-file-preview {
 }
 .wb-office-preview small {
   color: #7b8578;
-  font-size: calc(11px * var(--text-scale, 1));
+  font-size: calc(12px * var(--text-scale, 1));
 }
 .wb-office-text {
   max-height: 50vh;
@@ -405,7 +405,7 @@ iframe.wb-file-preview {
   background: #f0f3ee;
   color: #7b8578;
   padding: 4px 8px;
-  font-size: calc(11.5px * var(--text-scale, 1));
+  font-size: calc(12px * var(--text-scale, 1));
 }
 .wb-file-tabs button.active {
   color: #26302a;
@@ -455,7 +455,7 @@ iframe.wb-file-preview {
   background: transparent;
   border: 0;
   color: #7b8578;
-  font-size: calc(11px * var(--text-scale, 1));
+  font-size: calc(12px * var(--text-scale, 1));
   padding: 4px 2px;
 }
 .wb-browse-toggle:hover {
@@ -471,7 +471,7 @@ iframe.wb-file-preview {
 }
 .wb-thinking > summary {
   cursor: pointer;
-  font-size: calc(11.5px * var(--text-scale, 1));
+  font-size: calc(12px * var(--text-scale, 1));
   color: #7b8578;
   user-select: none;
   padding: 2px 0;
@@ -622,7 +622,7 @@ iframe.wb-file-preview {
 .wb-outcome.delivered ul {
   color: #41584a;
   font-family: ui-monospace, monospace;
-  font-size: calc(11.5px * var(--text-scale, 1));
+  font-size: calc(12px * var(--text-scale, 1));
 }
 .wb-outcome.answered {
   border: 1px solid #e4d5b7;
@@ -687,7 +687,7 @@ iframe.wb-file-preview {
 }
 .wb-write-auth li span {
   color: var(--desk-muted, #7b8578);
-  font-size: calc(11.5px * var(--text-scale, 1));
+  font-size: calc(12px * var(--text-scale, 1));
 }
 .wb-write-auth-actions {
   display: flex;

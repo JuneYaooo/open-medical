@@ -135,6 +135,11 @@ export function createFollowupApi(ctx) {
         risks?.evaluatePatient(reminder.patientId);
         return REPLY(send, 200, reminder);
       }
+      if (parts.length === 4 && parts[3] === "sync-chart" && req.method === "POST") {
+        const host = ctx.services.followupHost;
+        check(host?.syncToChart, "UNAVAILABLE", "当前版本不支持更新到档案", 503);
+        return REPLY(send, 202, host.syncToChart(followups.chartNote(identifier(parts[2]))));
+      }
       if (parts.length === 4 && parts[3] === "snooze" && req.method === "POST")
         return REPLY(send, 200, followups.snoozeReminder(identifier(parts[2]), await body()));
       if (parts.length === 4 && parts[3] === "ack" && req.method === "POST")
@@ -249,6 +254,7 @@ export const FOLLOWUP_LEGACY_API_PATHS = [
   { method: "GET", path: "/api/followups/stats" },
   { method: "POST", path: "/api/reminders/:id/addendum" },
   { method: "POST", path: "/api/reminders/:id/complete" },
+  { method: "POST", path: "/api/reminders/:id/sync-chart" },
   { method: "POST", path: "/api/reminders/:id/ack" },
   { method: "POST", path: "/api/reminders/:id/snooze" },
   { method: "POST", path: "/api/patients/:id/followup-records" },

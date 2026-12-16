@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarPlus, RotateCw } from "lucide-react";
 import { useClinicalDraft } from "./clinical-drafts";
 import { api } from "./agent-runtime";
+import { writeLocation } from "./navigation";
 import { usePluginActive, usePluginConnected } from "./plugin-slots";
 import "./care.css";
 
@@ -67,11 +68,19 @@ export function AppointmentsPanel({ patient }) {
   const today = data?.today || localToday();
   const upcoming = (data?.appointments || []).filter((a) => a.status === "scheduled");
   const past = (data?.appointments || []).filter((a) => a.status !== "scheduled").reverse();
+  const reminderText = (a) => `您好，提醒您 ${a.date}${a.time ? ` ${a.time}` : ""} 复诊${a.place ? `（${a.place}）` : ""}${a.reason ? `，主要是${a.reason}` : ""}。如需改期请提前告诉我们。`;
   const draftReminder = (a) => act(async () => {
-    const reply = await api("/api/care/replies", "POST", { patientId: patient.id,
-      text: `您好，提醒您 ${a.date}${a.time ? ` ${a.time}` : ""} 复诊${a.place ? `（${a.place}）` : ""}${a.reason ? `，主要是${a.reason}` : ""}。如需改期请提前告诉我们。` });
+    const reply = await api("/api/care/replies", "POST", { patientId: patient.id, text: reminderText(a) });
     openDraft(reply);
   }, "已生成复诊提醒草稿，请在下方核对；尚未发送。");
+  // 没有接微信/企业微信时：把提醒文字复制出来，医生自己粘到微信或短信里发。
+  const copyReminder = async (a) => {
+    setError("");
+    try {
+      await navigator.clipboard.writeText(reminderText(a));
+      setNotice(`提醒文字已复制，可以粘贴到微信或短信里发给患者${patient.phone ? `（电话 ${patient.phone}）` : ""}。软件不会替你发送。`);
+    } catch { setError(`复制没有成功，可以手动抄这段话：${reminderText(a)}`); }
+  };
   // 新预约默认沿用这位患者最近一次预约的地点（从预约记录里取，不另存）。
   const lastPlace = [...(data?.appointments || [])].reverse().find((a) => a.place)?.place || "";
   const book = (from = {}) => setForm({ date: "", time: "", reason: from.reason || "", place: from.place || lastPlace, previsit: true, requestId: requestId() });
@@ -95,13 +104,13 @@ export function AppointmentsPanel({ patient }) {
   const saveForm = event => {
     event.preventDefault();
     if (form._conflict) return;
-    const submission = { ...snapshot(form), correctionReason: form.correctionReason, expectedRevision: form.expectedRevision, requestId: form.requestId || requestId() };
+    const submission = { ...snapshot(form), correctionReason: form.correctionReason, expectedRevision: form.expectedRevision, requestId: form.requestId || requestId(), ...(!form.id && form.date < today ? { allowPast: true } : {}) };
     setForm({ ...form, requestId: submission.requestId });
     let previsitNote = "";
     act(async () => {
       try {
         const saved = await api(form.id ? `/api/appointments/${form.id}` : `/api/patients/${patient.id}/appointments`, form.id ? "PATCH" : "POST", submission);
-        if (!form.id && form.previsit !== false && followupActive && saved?.id) previsitNote = await schedulePrevisit(saved);
+        if (!form.id && form.previsit !== false && followupActive && saved?.id && form.date >= today) previsitNote = await schedulePrevisit(saved);
       }
       catch (err) {
         if (form.id && ["REVISION_CONFLICT", "REQUEST_CONFLICT"].includes(err.code)) {
@@ -126,12 +135,13 @@ export function AppointmentsPanel({ patient }) {
   return <section className="detail-panel appointments" aria-label="复诊预约">
     <header className="care-tracking-header"><div><h3>复诊预约</h3><p className="muted">前一天和当天会进入今日待办，到期未登记结果会提醒；不会自动通知患者。</p></div>
       <div className="care-tracking-actions"><button className="text-button" disabled={busy || loading} onClick={loadAppointments} aria-label="刷新预约" title="刷新"><RotateCw size={15} /></button><button className="primary" disabled={patient.archived || busy || Boolean(form)} onClick={() => book()}><CalendarPlus size={14} /> 预约复诊</button></div></header>
-    {error && <p className="error-text" role="alert">{error}</p>}{notice && <p className="notice" role="status">{notice}</p>}
+    {error && <p className="error-text" role="alert">{error}</p>}{notice && <p className="notice" role="status">{notice}{notice.startsWith("已登记到诊") && <button type="button" className="text-button" onClick={() => { writeLocation("patients", { id: patient.id, tab: "visits" }); window.dispatchEvent(new PopStateEvent("popstate")); }}>记录本次看诊</button>}</p>}
     {loadError && <p className="error-text" role="alert">{loadError}<button className="text-button" disabled={loading} onClick={loadAppointments}>重试读取预约</button></p>}
     {form && <form className="appointment-form" onSubmit={saveForm}>
       <p className="muted">请先保存或取消本次编辑，再处理其他预约。</p>
       <fieldset disabled={busy || patient.archived}>
-      <label>日期<input type="date" required min={form.id ? undefined : today} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
+      <label>日期<input type="date" required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></label>
+      {!form.id && form.date && form.date < today && <p className="muted" role="status">这是已经过去的日期，适合补记“早该来但没来”的复诊。保存后会进入今日待办，等你登记到诊或未到诊。</p>}
       <div className="appointment-date-chips" role="group" aria-label="快捷日期" style={{ display: "flex", alignItems: "flex-end", gap: 10 }}>{DATE_CHIPS.map(([label, days, months]) => { const value = shiftDate(today, days, months); return <button key={label} type="button" className="text-button" aria-pressed={form.date === value} onClick={() => setForm({ ...form, date: value })}>{label}</button>; })}</div>
       <label>时间（可选）<input type="time" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} /></label>
       <label>复诊事项<input value={form.reason} maxLength={200} onChange={(e) => setForm({ ...form, reason: e.target.value })} placeholder="如：术后一月复查、调整降压药" /></label>
@@ -159,6 +169,7 @@ export function AppointmentsPanel({ patient }) {
           {a.date <= today && <><button className="secondary" disabled={busy || patient.archived || Boolean(form)} onClick={async () => { if (await update(a, { status: "attended" }, "已登记到诊。请选好下次复诊日期后保存；不需要可点取消。")) book(a); }}>已到诊</button>
             <button className="secondary" disabled={busy || patient.archived || Boolean(form)} onClick={() => update(a, { status: "missed" }, "已登记未到诊，可在下方「历史预约」里点「重新预约」。")}>未到诊</button></>}
           {followupActive && a.date >= today && <button className="text-button" disabled={busy || patient.archived || Boolean(form)} onClick={() => draftReminder(a)}>起草提醒消息</button>}
+          {!followupActive && a.date >= today && <button className="text-button" disabled={busy || Boolean(form)} onClick={() => copyReminder(a)}>复制提醒文字</button>}
           <button className="text-button" disabled={busy || patient.archived || Boolean(form)} onClick={() => edit(a)}>改期或更正</button>
           <button className="text-button" disabled={busy || patient.archived || Boolean(form)} onClick={() => { if (window.confirm(`取消 ${a.date} 的复诊预约？`)) update(a, { status: "cancelled" }, "已取消预约。"); }}>取消预约</button>
         </div>{history(a)}

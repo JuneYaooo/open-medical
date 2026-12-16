@@ -215,7 +215,7 @@ export function PendingTray() {
       const rows = [];
       let data, offset = 0;
       for (let page = 0; page < pages.current || (actionId && !rows.some(action => action.id === actionId)); page++) {
-        data = await api(`/api/pending-actions?status=pending&limit=100&offset=${offset}`);
+        data = await api(`/api/pending-actions?status=pending&names=1&limit=100&offset=${offset}`);
         if (request !== requestGeneration.current) return;
         rows.push(...data.actions);
         offset = data.nextOffset;
@@ -299,7 +299,7 @@ export function PendingTray() {
       {error && <p role="alert" className="care-error">{error}</p>}
       <ul>{actions.map((a) => <li key={a.id} className="care-card">
         <header><span className="care-tag">{TYPES[a.type] || a.type}</span><time>{new Date(a.createdAt).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time></header>
-        <p className="care-reason">{a.summary}</p>
+        <p className="care-reason">{a.patientName && <b>{a.patientName} · </b>}{a.summary}</p>
         <Preview action={a} />
         {rejecting === a.id ? <div className="pending-feedback">
           <input

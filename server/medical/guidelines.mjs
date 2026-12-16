@@ -559,14 +559,19 @@ export class GuidelineLibrary {
         if (!lexicalMatch && !(vectorScore >= minimumSimilarity) && !graphMatches.length) continue;
         if (!lexicalMatch) score = 0;
         const lines = chunk.text.split("\n");
-        const matched = lines
-          .map((line, i) => ({ line, i }))
-          .filter(({ line }) => [...matchedNeedles].some((term) => line.toLowerCase().includes(term)))
-          .slice(0, 3)
-          .map(({ line, i }) => ({
-            lineNo: chunk.start_line + i,
-            text: line.slice(0, 300),
-          }));
+        // PDF 等资料一句话常被折成几行。只摘命中的那一行会把半句话（比如剂量）
+        // 丢掉，拼起来像另一句话；所以每处命中带上前后各一行，相邻的合并成一段。
+        const ranges = [];
+        for (const i of lines.map((line, index) => [...matchedNeedles].some((term) => line.toLowerCase().includes(term)) ? index : -1).filter((index) => index >= 0).slice(0, 3)) {
+          const from = Math.max(0, i - 1), to = Math.min(lines.length - 1, i + 1), last = ranges.at(-1);
+          if (last && from <= last.to + 1) last.to = Math.max(last.to, to);
+          else ranges.push({ from, to });
+        }
+        const matched = ranges.map(({ from, to }) => ({
+          lineNo: chunk.start_line + from,
+          endLineNo: chunk.start_line + to,
+          text: lines.slice(from, to + 1).join("\n").slice(0, 600),
+        }));
         results.push({
           docId: doc.id,
           docTitle: doc.title,

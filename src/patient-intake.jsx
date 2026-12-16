@@ -106,12 +106,12 @@ export function PatientIntakeModal({ onClose, onCreated, onManual, onOpenWorkspa
       }
       const running = saved.intakeJob?.status === "running";
       if (intakeUploads.has(id)) throw new Error("资料仍在上传，请稍候再查看。");
-      if (!running && sessions.sessions.find(item => item.id === id)?.running) throw new Error("该任务仍在处理中，请打开资料工作区查看进度。");
+      if (!running && sessions.sessions.find(item => item.id === id)?.running) throw new Error("该任务仍在处理中，请打开建档任务查看进度。");
       clearCurrent(); sessionId.current = id; saveFiles(saved.files || []);
       setFailedUploads((saved.intakeIssues || []).map(item => ({ ...item, file: { name: item.name } })));
       const drafts = pending.actions.filter(a => a.type === "patient-create" && a.payload.sourceSessionId === id);
       if (drafts.length === 1) setProposal(drafts[0]);
-      if (drafts.length > 1) setError("该任务有多个建档草稿，请打开资料工作区核对患者归属。");
+      if (drafts.length > 1) setError("该任务有多个建档草稿，请打开建档任务核对患者归属。");
       setProgress(`已载入所选任务的 ${saved.files?.length || 0} 份资料，无需重新上传。`);
       if (saved.intakeJob?.reply) setReply(saved.intakeJob.reply);
       if (saved.intakeJob?.error) setError(saved.intakeJob.error);
@@ -122,7 +122,7 @@ export function PatientIntakeModal({ onClose, onCreated, onManual, onOpenWorkspa
   const loadProposal = async () => {
     const result = await intakeActions("pending", sessionId.current);
     const found = result.actions.filter(a => a.status === "pending" && a.type === "patient-create" && a.payload.sourceSessionId === sessionId.current);
-    if (found.length > 1) throw new Error("资料中生成了多个建档草稿，请打开工作区逐一核对患者归属。");
+    if (found.length > 1) throw new Error("资料中生成了多个建档草稿，请打开建档任务逐一核对患者归属。");
     setProposal(found[0] || null);
     return found[0];
   };
@@ -278,7 +278,7 @@ export function PatientIntakeModal({ onClose, onCreated, onManual, onOpenWorkspa
       </div>}
       <div className="toolbar-actions">
         {busy && <button className="secondary" onClick={stop}>停止解析</button>}
-        {!busy && sessionId.current && <button className="secondary" onClick={() => onOpenWorkspace(sessionId.current)}>打开资料工作区</button>}
+        {!busy && sessionId.current && <button className="secondary" onClick={() => onOpenWorkspace(sessionId.current)}>打开建档任务</button>}
         {!busy && !restoring && !files.length && <button className="secondary" onClick={onManual}>没有资料？手动建档</button>}
       </div>
     </div>

@@ -22,12 +22,12 @@ async function renderScannedPage(page, [maxEdge, quality]) {
 }
 // 附件导入进度文案：逐份、逐阶段（读取/解析/压缩/渲染页/上传页/保存），与建档弹窗同一口径
 export const uploadProgressText = (progress) => {
-  if (!progress) return "正在导入材料…";
+  if (!progress) return "正在导入资料…";
   const file = `第 ${progress.index + 1}/${progress.files} 份 · ${progress.name}`;
   if (progress.stage === "render") return `${file} · 正在读取第 ${progress.done + 1}/${progress.total} 页`;
   if (progress.stage === "compress") return `${file} · 图片较大，正在自动压缩`;
   if (progress.stage === "upload") return `${file} · 正在上传第 ${progress.done + 1}/${progress.count} 页`;
-  if (progress.stage === "save") return `${file} · 正在保存材料`;
+  if (progress.stage === "save") return `${file} · 正在保存资料`;
   return `${file} · 正在读取内容…`;
 };
 // 单张图片超过上传预算时不再推给医生手动压缩：解码后按扫描页同一梯子降档
@@ -123,7 +123,7 @@ export async function importMaterial(file, onProgress = () => {}) {
 }
 // 把扫描页逐页上传成图片 artifact（复用工作台图片端点），再把 pageImages
 // 换成 artifactId 引用。建档与首页附件都走这里，单请求只携带引用，
-// 因此扫描 PDF 不再受"整份材料一个请求"的体积限制。
+// 因此扫描 PDF 不再受"整份资料一个请求"的体积限制。
 export async function uploadScannedPages(sessionId, input, onProgress = () => {}) {
   if (!input.pageImages?.length) return input;
   const pageImages = [];

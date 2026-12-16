@@ -22,6 +22,8 @@ export function patientListBrief(patient = {}, nextAppointment = "") {
     allergies: allergy.allergies,
     activeMedications: medications.length,
     activeMedicationNames: medications.slice(0, 4).map((m) => m.name || m.drug || "").filter(Boolean),
+    // 列表搜索用：全部在用药名。
+    activeMedicationText: medications.map((m) => m.name || m.drug || "").filter(Boolean).join(" "),
     abnormalLabs: abnormal.slice(0, 4).map(({ item, value, unit, flag, date, source }) => ({ item, value, unit, flag, date, source })),
     abnormalLabCount: abnormal.length,
     nextAppointment: nextAppointment || "",

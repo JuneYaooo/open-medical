@@ -102,3 +102,15 @@
 .clinical-lab-batch > small {
   flex: 1 1 100%;
 }
+.clinical-lab-source { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; grid-column: 1 / -1; }
+.clinical-lab-source [role="group"] { display: flex; flex-wrap: wrap; gap: 4px 14px; flex-basis: 100%; }
+/* 本次看诊：就诊在最上面，其次用药、过敏、检验。 */
+.clinical-encounter { display: flex; flex-direction: column; }
+.clinical-encounter > section[data-part="visits"] { order: 1; }
+.clinical-encounter > section[data-part="medications"] { order: 2; }
+.clinical-encounter > section[data-part="labs"] { order: 3; }
+.clinical-encounter > section + section, .clinical-encounter > section { padding-top: 14px; border-top: 1px solid var(--line); }
+.clinical-encounter > section h3 { font-size: 16px; }
+.clinical-encounter-hint { margin: 0 0 10px; }
+/* 这一屏里已有的检验只露出最近几条（刚保存的排在最前），其余在框内滚动，录入表格不被挤到屏幕外。 */
+.clinical-encounter > section[data-part="labs"] > ul.clinical-rows { max-height: 150px; overflow-y: auto; }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { BookOpen, FileText, Loader2, MessageSquare, MessageSquareText } from "lucide-react";
+import { BookOpen, FileText, Loader2, MessageSquare, MessageSquareText, Search } from "lucide-react";
+import { CohortBuilder } from "./cohort-builder.jsx";
 import { api } from "./agent-runtime";
 import { SlotItem, useActiveSlot } from "./plugin-slots";
 import "./tools-clarity.css";
@@ -21,7 +22,7 @@ const RESEARCH_TITLES = ["研究 · ", "科研统计 · ", "文献研究 · ", "
 export const isResearchTask = (task) => !task.patientId && RESEARCH_TITLES.some((prefix) => String(task.title || "").startsWith(prefix));
 
 const WRITING = [
-  { flowId: "case-report", icon: FileText, name: "个案报告写作", desc: "选一位患者或上传病例材料，按 CARE 框架生成个案报告草稿。" },
+  { flowId: "case-report", icon: FileText, name: "个案报告写作", desc: "选一位患者或上传病例资料，按 CARE 框架生成个案报告草稿。" },
   { flowId: "evidence", icon: BookOpen, name: "准备循证检索", desc: "从临床问题整理 PICO、检索式和证据核查步骤。" },
 ];
 
@@ -73,7 +74,7 @@ export function ResearchHub({ config, sessions = [], onOpenTask, onNavigate, onS
     if (!value || busy) return;
     if (!modelReady) {
       setQuestion(value);
-      setError("需先连接模型：把问题翻译成分组条件需要模型，统计本身在本机计算。问题已保留。");
+      setError("用一句话提问需要先连接模型，问题已保留。只是想筛出某类患者的话，下面的「按条件找患者」不用连模型。");
       return;
     }
     setBusy(true); setError("");
@@ -117,6 +118,11 @@ export function ResearchHub({ config, sessions = [], onOpenTask, onNavigate, onS
       <p className="om-source">助手会先确认人群、分组、结局和时间范围，再从本机档案建队列并计算；缺资料的患者单独列出，不当作阴性。会写明各组人数、检验方法、p 值和 95% 置信区间，并提示混杂与多重比较。</p>
     </section>
 
+    <section className="research-hub-start research-hub-find" aria-label="按条件找患者">
+      <h2><Search size={17} aria-hidden="true" />按条件找患者</h2>
+      <CohortBuilder suggestions={{ diagnosis: (summary?.topDiagnoses || []).map((item) => item.name), lab: (summary?.topLabs || []).map((item) => item.name) }} />
+    </section>
+
     <section className="tool-group" aria-label="文献、试验与统计">
       <h2>文献、试验与统计<small>找方向、管试验、自带数据分析</small></h2>
       {researchTools.length
@@ -125,7 +131,7 @@ export function ResearchHub({ config, sessions = [], onOpenTask, onNavigate, onS
     </section>
 
     <section className="tool-group" aria-label="写作">
-      <h2>写作<small>从病例材料到文字草稿</small></h2>
+      <h2>写作<small>从病例资料到文字草稿</small></h2>
       <div className="directory-tools">{WRITING.map(({ flowId, icon: Icon, name, desc }) => <article key={flowId}>
         <a className="tool-card-link" href="?view=home" onClick={(event) => { event.preventDefault(); onStartTemplate(flowId); }}>
           <Icon size={24} /><h2>{name}</h2><p>{desc}</p><footer><small>任务模板</small></footer>

@@ -254,7 +254,7 @@
 .habit-origin {
   display: inline-block;
   vertical-align: middle;
-  font-size: calc(11px * var(--text-scale, 1));
+  font-size: calc(12px * var(--text-scale, 1));
   line-height: 1.7;
   color: #526855;
   background: #eef3e9;

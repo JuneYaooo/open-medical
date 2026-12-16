@@ -1,3 +1,4 @@
+import { QUICK_DATE_CHIPS, quickDateTime } from "../../../shared/quick-dates.mjs";
 import { useEffect, useRef, useState } from "react";
 import { Plus, RotateCw, ArrowRight } from "lucide-react";
 import { api } from "../../../src/agent-runtime";
@@ -128,9 +129,10 @@ function CareTaskModal({ patient, files, draft, onDraftChange, onClose, onSaved 
     finally { inFlight.current = false; if (active.current) setBusy(false); }
   };
   return <Modal title={creating ? "新增待跟进" : actions[action]} onClose={() => { if (!busy) onClose(); }}>
-    <form onSubmit={submit} className="care-task-form"><p className="muted">{patient.name} · {patient.id}{task ? ` · ${task.title}` : " · 记录需要接着处理的事"}</p><fieldset disabled={busy || committed || patient.archived}>
+    <form onSubmit={submit} className="care-task-form"><p className="muted">{patient.name}{task ? ` · ${task.title}` : " · 记录需要接着处理的事"}</p><fieldset disabled={busy || committed || patient.archived}>
       {creating && <><label htmlFor="care-kind">跟进类型</label><select id="care-kind" {...field("kind")}>{Object.entries(kinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select><label>跟进内容<input required maxLength={100} placeholder="例如：复查报告返回后核对" {...field("title")} /></label></>}
-      {(creating || ["reschedule", "reopen"].includes(action)) && <label>跟进时间<input type="datetime-local" required {...field("dueAt")} /></label>}
+      {(creating || ["reschedule", "reopen"].includes(action)) && <label>跟进时间<input type="datetime-local" required {...field("dueAt")} />
+        <span className="followup-date-chips" role="group" aria-label="跟进快捷时间">{QUICK_DATE_CHIPS.map(([label, days, months]) => { const value = quickDateTime(days, months); return <button key={label} type="button" className="text-button" aria-pressed={form.dueAt === value} onClick={() => setForm((prev) => ({ ...prev, dueAt: value }))}>{label}</button>; })}</span></label>}
       {action === "receive" && <>
         <label htmlFor="care-source-file">选择本患者资料（可选）</label>
         <select id="care-source-file" value={form.sourceFileId} disabled={filesLoading || !!filesError} onChange={event => { const file = availableFiles.find(item => item.id === event.target.value); setForm(prev => ({ ...prev, sourceFileId: event.target.value, ...(file ? { source: file.name } : {}) })); }}>

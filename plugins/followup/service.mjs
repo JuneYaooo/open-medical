@@ -164,6 +164,7 @@ export function createFollowupService({
     patientBrief: host.patientBrief,
     vault: host.vault,
     provider: getProvider,
+    syncToChart: host.syncToChart || null,
     fetch: host.fetch || fetch,
     now: host.now || Date.now,
     env: host.env || process.env,

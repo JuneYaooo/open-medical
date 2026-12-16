@@ -52,20 +52,20 @@
 .treatment-med-content { flex:1; min-width:0; }
 .treatment-med-name { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
 .treatment-med-name h4 { margin:0; font-size:calc(16px * var(--text-scale, 1)); line-height:1.6; }
-.treatment-med-state { font-size:calc(11px * var(--text-scale, 1)); color:var(--treatment-muted); white-space:nowrap; }
+.treatment-med-state { font-size:calc(12px * var(--text-scale, 1)); color:var(--treatment-muted); white-space:nowrap; }
 .treatment-med-state.active { color:#37644e; }
 .treatment-med-state.unknown { color:#91652b; }
 .treatment-med-content dl { display:flex; gap:30px; margin:12px 0 0; font-size:calc(13px * var(--text-scale, 1)); }
-.treatment-med-content dt { color:var(--treatment-muted); font-size:calc(11px * var(--text-scale, 1)); margin-bottom:4px; }
+.treatment-med-content dt { color:var(--treatment-muted); font-size:calc(12px * var(--text-scale, 1)); margin-bottom:4px; }
 .treatment-med-content dd { margin:0; line-height:1.6; }
 .treatment-med-content>p { font-size:calc(13px * var(--text-scale, 1)); color:var(--treatment-muted); line-height:1.8; margin:10px 0 0; }
-.treatment-med-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding-top:16px; border-top:1px solid #e7ece5; font-size:calc(11px * var(--text-scale, 1)); color:var(--treatment-muted); }
+.treatment-med-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding-top:16px; border-top:1px solid #e7ece5; font-size:calc(12px * var(--text-scale, 1)); color:var(--treatment-muted); }
 .treatment-metric-label { display:flex; flex-direction:column; font-size:calc(12px * var(--text-scale, 1)); gap:8px; color:var(--treatment-muted); }
 .treatment-metric-label select { width:100%; background:#f7f8f5; border:1px solid #e0e6dc; color:var(--ink); border-radius:7px; padding:9px; font-size:calc(13px * var(--text-scale, 1)); }
 .treatment-latest { display:flex; align-items:center; gap:12px; margin:22px 0 8px; }
 .treatment-latest strong { font-size:calc(38px * var(--text-scale, 1)); line-height:1.2; letter-spacing:-1.5px; font-weight:550; font-variant-numeric:tabular-nums; }
 .treatment-latest>span { font-size:calc(12px * var(--text-scale, 1)); color:var(--treatment-muted); }
-.treatment-latest small { display:block; margin-top:5px; font-size:calc(11px * var(--text-scale, 1)); }
+.treatment-latest small { display:block; margin-top:5px; font-size:calc(12px * var(--text-scale, 1)); }
 .treatment-trends svg[role=img] { display:block; width:100%; margin:16px 0 5px; }
 .treatment-trends svg[role=img] text { font-size:calc(12px * var(--text-scale, 1)); fill:var(--treatment-muted); font-variant-numeric:tabular-nums; }
 .large-text .treatment-trends svg[role=img] text { font-size:18px; }

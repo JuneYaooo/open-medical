@@ -36,12 +36,16 @@ import { ComposerModelMenu } from "./composer-model-menu.jsx";
 import { requestPendingReview } from "./pending-tray";
 import "./home-today.css";
 
+const dayKey = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
 function HomeCockpit({ onView, onPatient, onOpenTask, reloadKey }) {
   const [overview, setOverview] = useState(null);
   const [overviewError, setOverviewError] = useState("");
   const [pendingCount, setPendingCount] = useState(null);
   const [pendingError, setPendingError] = useState("");
   const [todayVisits, setTodayVisits] = useState(null);
+  const [upcoming, setUpcoming] = useState([]);
+  const followupActive = usePluginActive("followup");
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let alive = true;
@@ -52,8 +56,20 @@ function HomeCockpit({ onView, onPatient, onOpenTask, reloadKey }) {
         api("/api/doctor/overview?limit=6"),
         api("/api/pending-actions?status=pending&limit=5"),
         api("/api/doctor/overview?kind=visit&limit=100"),
-      ]).then(([a, b, c]) => {
+        api(`/api/appointments?from=${dayKey(2)}&to=${dayKey(7)}`),
+        followupActive ? api("/api/followups/overview") : Promise.resolve({ jobs: [] }),
+      ]).then(([a, b, c, d, e]) => {
         if (!alive || request !== generation) return;
+        // 接下来 7 天：明天的复诊已在今日待办里（要提醒患者），这里从后天起；
+        // 随访从明天起。只是预告，到期后会进入今日待办。
+        const dayStart = new Date(); dayStart.setHours(24, 0, 0, 0);
+        const next = [
+          ...(d.status === "fulfilled" ? d.value.appointments : []).filter((item) => item.status === "scheduled")
+            .map((item) => ({ id: `visit:${item.id}`, patientId: item.patientId, patientName: item.patientName, at: Date.parse(`${item.date}T${item.time || "23:59"}:00`), label: `复诊${item.reason ? `：${item.reason}` : ""}`, tab: "appointments" })),
+          ...(e.status === "fulfilled" ? e.value.jobs : []).filter((job) => job.status === "active" && job.nextDue >= dayStart.getTime() && job.nextDue < dayStart.getTime() + 7 * 86400000)
+            .map((job) => ({ id: `followup:${job.id}`, patientId: job.patientId, patientName: job.patientName, at: job.nextDue, label: `随访：${job.name}`, tab: "followups" })),
+        ].sort((x, y) => x.at - y.at);
+        setUpcoming(next);
         // 今日复诊：今天预约的复诊（按人数），未登记的过期复诊和明天的不算。
         if (c.status === "fulfilled") setTodayVisits(new Set(c.value.items.filter((item) => new Date(item.at).toDateString() === new Date().toDateString()).map((item) => item.patientId)).size);
         if (a.status === "fulfilled") { setOverview(a.value); setOverviewError(""); }
@@ -69,11 +85,11 @@ function HomeCockpit({ onView, onPatient, onOpenTask, reloadKey }) {
     const timer = setInterval(() => { if (!document.hidden) load(); }, 30000);
     window.addEventListener(PENDING_REFRESH_EVENT, load);
     return () => { alive = false; clearInterval(timer); window.removeEventListener(PENDING_REFRESH_EVENT, load); };
-  }, [reloadKey, retry]);
+  }, [reloadKey, retry, followupActive]);
   const items = overview?.items || [];
   const open = async (item) => {
     try {
-      if (item.action?.type === "patient" && item.patientId) await onPatient?.({ id: item.patientId, tab: item.action.tab });
+      if (item.action?.type === "patient" && item.patientId) await onPatient?.({ id: item.patientId, tab: item.action.tab, reminder: item.reminderId });
       else if (item.action?.type === "task" && item.action.sessionId) await onOpenTask?.(item.action.sessionId, { tab: item.action.tab || "materials" });
       else if (item.action?.type === "view" && item.action.view) onView?.(publishAgendaViewIntent(item, requestSettingsTab));
       else onView?.("agenda");
@@ -96,6 +112,13 @@ function HomeCockpit({ onView, onPatient, onOpenTask, reloadKey }) {
       </button></li>)}
       {overview.total > 4 && <li className="home-today-more"><button type="button" className="om-link" onClick={() => onView?.("agenda")}>查看全部 {overview.total} 项待办<ArrowUpRight size={13}/></button></li>}
     </ul> : <p className="om-empty home-today-empty">今天没有需要处理的患者事项。</p>)}
+    {upcoming.length > 0 && <div className="home-upcoming" aria-label="接下来 7 天">
+      <h3>接下来 7 天 <span>{upcoming.length}</span></h3>
+      <ul>{upcoming.slice(0, 5).map((item) => <li key={item.id}><button type="button" onClick={() => onPatient?.({ id: item.patientId, tab: item.tab })}>
+        <time>{new Date(item.at).toLocaleDateString("zh-CN", { month: "numeric", day: "numeric", weekday: "short" })}</time><b>{item.patientName}</b><span>{item.label}</span>
+      </button></li>)}</ul>
+      {upcoming.length > 5 && <button type="button" className="om-link" onClick={() => onView?.("schedule")}>还有 {upcoming.length - 5} 项，查看复诊名单<ArrowUpRight size={13}/></button>}
+    </div>}
   </section>;
 }
 
@@ -125,7 +148,7 @@ export const MEDICAL_WORKFLOWS = [
     category: "clinical",
     desc: "把零散记录整理成就诊时间线",
     output: "病历时间线 · 原文来源",
-    prompt: "请将本次材料整理为病历时间线，保留原文来源和待确认信息。",
+    prompt: "请将本次资料整理为病历时间线，保留原文来源和待确认信息。",
   },
   {
     id: "observations",
@@ -134,7 +157,7 @@ export const MEDICAL_WORKFLOWS = [
     category: "clinical",
     desc: "提取检验数值，保留单位与出处",
     output: "指标摘录 · 对照原文",
-    prompt: "请摘录本次材料的检验数值，保留单位和原始出处，不进行异常判断。",
+    prompt: "请摘录本次资料的检验数值，保留单位和原始出处，不进行异常判断。",
   },
   {
     id: "medication",
@@ -143,7 +166,7 @@ export const MEDICAL_WORKFLOWS = [
     category: "clinical",
     desc: "找出用药记录中的缺失信息",
     output: "用药信息清单 · 待核对项",
-    prompt: "请整理这份用药材料，列出需要专业人员核对的信息和缺失字段。",
+    prompt: "请整理这份用药资料，列出需要专业人员核对的信息和缺失字段。",
   },
   {
     id: "followup",
@@ -239,7 +262,7 @@ export const MEDICAL_WORKFLOWS = [
     title: "个案报告写作",
     icon: FileText,
     category: "research",
-    desc: "按 CARE 框架从病例材料生成个案报告草稿",
+    desc: "按 CARE 框架从病例资料生成个案报告草稿",
     output: "个案报告草稿 · 结构化段落",
     template: "case-report",
     prompt: TASK_TEMPLATES["case-report"].request,
@@ -249,9 +272,9 @@ export const MEDICAL_WORKFLOWS = [
     title: "准备循证检索",
     icon: BookOpen,
     category: "research",
-    desc: "从材料提炼问题，准备检索策略",
+    desc: "从资料提炼问题，准备检索策略",
     output: "PICO · 检索式 · 核查步骤",
-    prompt: "请根据材料建立循证检索任务，整理 PICO、检索式与证据核查步骤。",
+    prompt: "请根据资料建立循证检索任务，整理 PICO、检索式与证据核查步骤。",
   },
 ];
 const dateLabel = (value) =>
@@ -376,7 +399,7 @@ export function WorkbenchHome({
         )
         .slice(0, 8)
     : [];
-  // 材料已附加后，本次任务的目标会话已定，锁定类型与患者切换
+  // 资料已附加后，本次任务的目标会话已定，锁定类型与患者切换
   const attached = attachedCount > 0 || Boolean(attachedFiles.length);
   useEffect(() => {
     let live = true;
@@ -499,7 +522,7 @@ export function WorkbenchHome({
             <small>
               {task.patientId
                 ? patients.find((p) => p.id === task.patientId)?.name ||
-                  "患者工作区"
+                  "患者任务"
                 : "独立任务"}{" "}
               · {dateLabel(task.updatedAt)}
             </small>
@@ -527,7 +550,7 @@ export function WorkbenchHome({
           <p>
             {query
               ? "尝试其他关键词。"
-              : "选择上方场景，或直接描述需要整理的材料。"}
+              : "选择上方场景，或直接描述需要整理的资料。"}
           </p>
         </div>
       )}
@@ -576,6 +599,12 @@ export function WorkbenchHome({
         <>
           {/* A clinic day starts from today's patients, so they come before the composer. */}
           <HomeCockpit onView={onView} onPatient={onPatient} onOpenTask={onOpenTask} reloadKey={reloadKey} />
+          {/* 没连模型时输入框发不出任务：只留一个「连接模型」，不摆一个点不了的输入框。 */}
+          {config && !config.modelConfigured && !selectedFlow && !prompt && !attached && !patientId && !projectId ? <section className="hub-composer hub-model-setup" aria-label="新任务">
+            <div className="hub-composer-caption"><h1>新任务</h1></div>
+            <p>连接模型后，可以在这里交办整理病历、循证检索、撰写患教材料等任务。患者档案、资料库和随访计划不连模型也能用。</p>
+            <div className="toolbar-actions"><button type="button" className="primary" onClick={onModelSettings}>连接模型</button></div>
+          </section> : <>
           {config && !config.modelConfigured && <div className="agent-setup-note" role="status"><span>需先连接模型：未连接时不能发送任务。患者档案、资料导入和随访计划等本地功能不受影响。</span><button type="button" onClick={onModelSettings}>连接模型</button></div>}
           <form className="hub-composer" onSubmit={submit}>
             <div className="hub-composer-caption">
@@ -613,12 +642,12 @@ export function WorkbenchHome({
               </p>
             )}
             {taskType === "medical" && attached && !isFollowup && (
-              <div className="attach-list" aria-label="已附加材料">
+              <div className="attach-list" aria-label="已附加资料">
                 <span className="attach-list-label">
                   <Paperclip size={12} />
                   {attachedFiles.length
-                    ? `本次将发送 ${attachedFiles.length} 份材料`
-                    : `已附 ${attachedCount} 份材料`}
+                    ? `本次将发送 ${attachedFiles.length} 份资料`
+                    : `已附 ${attachedCount} 份资料`}
                 </span>
                 {attachedFiles.map((file) => (
                   <span className="attach-chip" key={file.id}>
@@ -627,8 +656,8 @@ export function WorkbenchHome({
                     <small>{materialSize(file.size)}</small>
                     <button
                       type="button"
-                      aria-label={`移除材料 ${file.name}`}
-                      title="发送前移除这份材料"
+                      aria-label={`移除资料 ${file.name}`}
+                      title="发送前移除这份资料"
                       disabled={uploading}
                       onClick={() => onRemoveAttachment?.(file.id)}
                     >
@@ -650,7 +679,7 @@ export function WorkbenchHome({
               <textarea
                 ref={inputRef}
                 aria-label="任务内容"
-                placeholder="例如：整理本次病历，并标出缺失资料。可先添加材料或关联患者。"
+                placeholder="例如：整理本次病历，并标出缺失资料。可先添加资料或关联患者。"
                 value={prompt}
                 onChange={(e) => {
                   setPrompt(e.target.value);
@@ -791,7 +820,7 @@ export function WorkbenchHome({
                     disabled={starting || uploading || !config || !config.modelConfigured}
                   >
                     <Paperclip size={16} />
-                    {uploading ? "导入中…" : "添加材料"}
+                    {uploading ? "导入中…" : "添加资料"}
                   </button>
                   <input
                     ref={fileInputRef}
@@ -829,9 +858,9 @@ export function WorkbenchHome({
             {taskType === "project"
               ? `将在「${availableProjects.find(p => p.id === projectId)?.title || "所选项目"}」中新建对话，使用同一文件夹；工具权限在任务中管理。`
               : attached
-                ? `已附加 ${attachedCount} 份材料，将随本次任务一起发送。Enter 发送 · Shift + Enter 换行`
+                ? `已附加 ${attachedCount} 份资料，将随本次任务一起发送。Enter 发送 · Shift + Enter 换行`
                 : selectedPatient
-                  ? `将沿用「${selectedPatient.name}」的病例材料直接发起任务，发送后仍可在右侧核对范围。Enter 发送 · Shift + Enter 换行`
+                  ? `将沿用「${selectedPatient.name}」的病例资料直接发起任务，发送后仍可在右侧核对范围。Enter 发送 · Shift + Enter 换行`
                   : "Enter 发送 · Shift + Enter 换行"}
           </p>
           <section className="agent-starters" aria-label="常用任务">
@@ -847,6 +876,7 @@ export function WorkbenchHome({
               <div className="agent-template-grid">{allFlows.filter(f => f.category === category).map(flow => <button key={flow.id} disabled={starting || uploading} aria-pressed={flow.id === flowId} onClick={() => chooseFlow(flow)}><flow.icon size={18}/><span><b>{flow.title}</b><small>{flow.desc}</small></span></button>)}</div>
             </div>}
           </section>
+          </>}
           <details className="workspace-optional"><summary>模板、连接与工作台设置</summary>
           {medicalEnabled(config) && <section className="hub-customize" aria-label="定制我的工作台">
             <div><b>模板与提醒规则</b><span>{customFlows.length ? `已保存 ${customFlows.length} 个模板。` : ""}填写医院模板或提醒要求，核对后保存。</span></div>

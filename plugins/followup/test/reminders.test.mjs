@@ -137,3 +137,21 @@ test("随访统计：随访中患者、待登记与逾期、近期登记率；�
   assert.deepEqual(stats.window, { fired: 4, recorded: 2, completed: 1, unreachable: 1, declined: 0, recordRate: 0.5 });
   assert.throws(() => manager.stats({ days: 0 }), /统计天数/);
 });
+
+test("已完成的随访整理成档案核对资料；未联系上或没有内容时不生成", () => {
+  const { manager } = setup();
+  const done = manager.recordContact("p1", {
+    requestId: "sync-1", title: "血压随访", status: "completed", contactMethod: "phone", note: "患者自述近一周血压平稳。",
+    clinical: { medications: "氨氯地平改为 10mg qd", results: "10/20 社区复查血肌酐 101 μmol/L" },
+  });
+  const note = manager.chartNote(done.id);
+  assert.equal(note.patientId, "p1");
+  assert.match(note.name, /^随访记录-\d{4}-\d{2}-\d{2}-血压随访\.txt$/);
+  assert.match(note.text, /用药情况：氨氯地平改为 10mg qd/);
+  assert.match(note.text, /检查检验结果：10\/20 社区复查血肌酐 101 μmol\/L/);
+  assert.match(note.text, /（电话）/);
+
+  const missed = manager.recordContact("p1", { requestId: "sync-2", status: "unreachable", note: "电话未接通", noRetryReason: "患者已转院" });
+  assert.throws(() => manager.chartNote(missed.id), /只有已完成的随访/);
+  assert.throws(() => manager.chartNote("missing"), /随访记录不存在/);
+});

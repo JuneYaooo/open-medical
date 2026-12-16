@@ -383,7 +383,7 @@ export function PatientSummaryCard({ patient, detail, session, onOpenDetail, onO
           <ul className="tl">
             {messaging && counts.unprocessedMessages > 0 && <li><i />{counts.unprocessedMessages} 条未处理消息</li>}
             {followupActive && counts.dueFollowups > 0 && <li><i />{counts.dueFollowups} 项随访到期</li>}
-            <li><i />{session ? `${session.files.length} 份材料 · ${session.artifacts.length} 份已保存结果` : `${p.counts?.artifacts ?? "—"} 份已保存结果`}</li>
+            <li><i />{session ? `${session.files.length} 份资料 · ${session.artifacts.length} 份已保存结果` : `${p.counts?.artifacts ?? "—"} 份已保存结果`}</li>
           </ul>
         </div>
       </div>
@@ -391,7 +391,7 @@ export function PatientSummaryCard({ patient, detail, session, onOpenDetail, onO
         <div className="ps-actions">
           <button className="mini-btn" onClick={onOpenDetail}>打开详情</button>
           {onOpenWorkspace && (
-            <button className="mini-btn plain" onClick={onOpenWorkspace}>病例工作区</button>
+            <button className="mini-btn plain" onClick={onOpenWorkspace}>问 AI</button>
           )}
         </div>
       )}
@@ -566,7 +566,7 @@ export function GoalCard({ message = "", running, runStatus, artifacts = [], onS
       evidence: "",
     }));
     if (!rows.length)
-      rows = [{ label: "按需求整理材料", done: false, evidence: "" }];
+      rows = [{ label: "按需求整理资料", done: false, evidence: "" }];
     for (const row of rows) {
       const hit = artifacts.find((a) => {
         const t = (a.title || "").trim();

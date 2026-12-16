@@ -21,6 +21,7 @@ export const COHORT_FIELDS = Object.freeze({
   lab: "检验",
   group: "分组",
   tag: "标签",
+  visit: "末次就诊",
 });
 const OPS = Object.freeze({ gt: ">", gte: "≥", lt: "<", lte: "≤", between: "介于" });
 const RESULT_LABEL = { met: "符合", not_met: "不符合", unknown: "待核对" };
@@ -63,6 +64,7 @@ export const cohortSpecSchema = {
           value: { type: "number" },
           value2: { type: "number", description: "op=between 时的上限（含）" },
           unit: { type: "string", description: "lab：比较时要求的单位；不同单位的记录标为待核对" },
+          olderThanDays: { type: "integer", minimum: 1, maximum: 3650, description: "visit：末次就诊距今超过多少天（久未就诊）" },
           use: { type: "string", enum: ["latest", "any"], description: "lab：latest=只看最近一次（默认）；any=时间范围内任一次" },
           withinDays: { type: "integer", minimum: 1, maximum: 3650, description: "lab：只看最近多少天内的记录" },
         },
@@ -107,6 +109,9 @@ export function normalizeCohortSpec(input) {
     } else if (c.field === "sex") {
       check(raw.sex === "male" || raw.sex === "female", "COHORT_SPEC", `${where}的 sex 须为 male/female`);
       c.sex = raw.sex;
+    } else if (c.field === "visit") {
+      check(Number.isInteger(raw.olderThanDays) && raw.olderThanDays >= 1 && raw.olderThanDays <= 3650, "COHORT_SPEC", `${where}的 olderThanDays 须为 1–3650 的整数`);
+      c.olderThanDays = raw.olderThanDays;
     } else if (c.field === "lab") {
       c.items = textList(raw.items, `${where}检验项目`);
       check(c.items.length, "COHORT_SPEC", `${where}需要检验项目 items`);
@@ -143,25 +148,27 @@ export function describeCondition(c) {
   const head = c.kind === "exclude" ? "排除：" : "";
   if (c.field === "age") return `${head}年龄 ${c.min !== null ? `≥ ${c.min}` : ""}${c.min !== null && c.max !== null ? " 且 " : ""}${c.max !== null ? `≤ ${c.max}` : ""} 岁`;
   if (c.field === "sex") return `${head}${c.sex === "female" ? "女性" : "男性"}`;
+  if (c.field === "visit") return `${head}末次就诊距今超过 ${c.olderThanDays} 天`;
   if (c.field === "lab") {
     const range = c.op === "between" ? `${c.value}–${c.value2}` : `${OPS[c.op]} ${c.value}`;
     return `${head}${c.items[0]} ${range}${c.unit ? ` ${c.unit}` : ""}（${c.use === "any" ? "任一次" : "最近一次"}${c.withinDays ? `，近 ${c.withinDays} 天` : ""}）`;
   }
-  const names = [...(c.terms || []), ...(c.codes || [])].slice(0, 3).join(" / ");
+  const all = [...(c.terms || []), ...(c.codes || [])];
+  const names = all.slice(0, 6).join(" / ") + (all.length > 6 ? " 等" : "");
   const extra = c.field === "medication" ? (c.activeOnly ? "（在用）" : "（含停用）") : c.confirmedOnly ? "（已确诊）" : "";
   return `${head}${COHORT_FIELDS[c.field]}：${names}${extra}`;
 }
 
 const fold = (text) => normalizeName(text).replace(/[,，、/;；]/g, "");
 // 名称互相包含即算命中（"2型糖尿病" 命中 "2型糖尿病伴周围神经病变"），
-// 但 2 个字以下的词只做完全匹配，避免 "糖" 之类误中。
+// 但单个字的词只做完全匹配，避免 "糖" 之类误中（“房颤”“痛风”这类两个字的病名照常匹配）。
 function termHit(value, terms) {
   const v = fold(value);
   if (!v) return null;
   return terms.find((term) => {
     const t = fold(term);
     if (!t) return false;
-    if (t.length <= 2 || v.length <= 2) return t === v;
+    if (t.length < 2 || v.length < 2) return t === v;
     return v.includes(t) || t.includes(v);
   }) || null;
 }
@@ -206,6 +213,12 @@ function evaluateCondition(c, patient, now) {
   if (c.field === "sex") {
     if (!["male", "female"].includes(patient.gender)) return { result: "unknown", evidence: "档案未记录性别" };
     return { result: patient.gender === c.sex ? "met" : "not_met", evidence: patient.gender === "female" ? "女" : "男" };
+  }
+  if (c.field === "visit") {
+    const last = (patient.visits || []).map((v) => String(v?.date || "").slice(0, 10)).filter((d) => dateOf(d) !== null).sort().at(-1);
+    if (!last) return { result: "unknown", evidence: "档案没有带日期的就诊记录" };
+    const days = Math.floor((now - dateOf(last)) / DAY);
+    return { result: days > c.olderThanDays ? "met" : "not_met", evidence: `末次就诊 ${last}，距今 ${Math.max(days, 0)} 天` };
   }
   if (c.field === "diagnosis") {
     const list = (patient.diagnoses || []).filter((d) => d?.name || d?.code);

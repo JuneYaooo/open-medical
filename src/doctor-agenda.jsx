@@ -21,6 +21,8 @@ const defaultKinds = [
   { kind: "custom", label: "我的规则" },
 ];
 const localDay = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+// 一页放下一个门诊日的常见量，少翻页。
+const PAGE = 20;
 const workKinds = { evolve: "进化", proposal: "待确认", review: "待复核", failure: "未完成" };
 // 非当年的日期带上年份，避免「9/13」分不清是今年还是往年。
 const date = (value) => {
@@ -79,14 +81,14 @@ export function DoctorAgenda({ onPatient, onOpenTask, onView, modelConfigured = 
       const silently = background && Boolean(displayed.current);
       if (!silently) setLoading(true);
       try {
-        const result = await api(`/api/doctor/overview?kind=${kind}&q=${encodeURIComponent(query)}${group ? `&group=${encodeURIComponent(group)}` : ""}&offset=${offset}&limit=6`);
+        const result = await api(`/api/doctor/overview?kind=${kind}&q=${encodeURIComponent(query)}${group ? `&group=${encodeURIComponent(group)}` : ""}&offset=${offset}&limit=${PAGE}`);
         if (live && request === generation) {
           if (silently) {
             setHasUpdates(JSON.stringify({ ...result, generatedAt: 0 }) !== JSON.stringify({ ...displayed.current, generatedAt: 0 }));
             setError("");
             return;
           }
-          if (offset && offset >= result.total) { setOffset(Math.max(0, Math.floor((result.total - 1) / 6) * 6)); return; }
+          if (offset && offset >= result.total) { setOffset(Math.max(0, Math.floor((result.total - 1) / PAGE) * PAGE)); return; }
           displayed.current = result;
           setData(result); setHasUpdates(false); setError("");
         }
@@ -102,7 +104,7 @@ export function DoctorAgenda({ onPatient, onOpenTask, onView, modelConfigured = 
     setError("");
     try {
       if (item.action.type === "task") await onOpenTask(item.action.sessionId, { tab: item.action.tab || "materials" });
-      else if (item.action.type === "patient") await onPatient({ id: item.patientId, tab: item.action.tab });
+      else if (item.action.type === "patient") await onPatient({ id: item.patientId, tab: item.action.tab, reminder: item.reminderId });
       else if (item.action.type === "patients") await onPatient({});
       else await onView(publishAgendaViewIntent(item, requestSettingsTab));
     } catch (err) { setError(err.message); }
@@ -174,7 +176,7 @@ export function DoctorAgenda({ onPatient, onOpenTask, onView, modelConfigured = 
       {data && !data.items.length && <div className="agenda-empty">
         <CheckCheck size={24} />
         <div><b>{query ? "没有匹配的待办" : !data.patientCount ? "从第一位患者开始" : kind === "all" ? "今天没有需要处理的患者事项" : "当前分类没有待处理事项"}</b>
-          <p>{query ? "试试姓名、患者编号或任务关键词。" : !data.patientCount ? "建档后导入材料，整理、复核和随访会围绕同一位患者接续。" : "已完成的记录仍保留在患者档案中。你也可以直接交办新任务。"}</p></div>
+          <p>{query ? "试试姓名、患者编号或任务关键词。" : !data.patientCount ? "建档后导入资料，整理、复核和随访会围绕同一位患者接续。" : "已完成的记录仍保留在患者档案中。你也可以直接交办新任务。"}</p></div>
         {data.patientCount > 0 && !query && <div className="toolbar-actions"><button className="text-button" onClick={() => { requestSettingsTab("workbench"); onView?.("settings"); }}>设置我的提醒规则</button></div>}
         {!data.patientCount && !query && <div className="toolbar-actions"><button className="secondary" onClick={() => onPatient({ create: true })}><UserPlus size={15} />新建患者</button><button className="text-button" onClick={() => onPatient({ import: true })}>导入已有患者</button></div>}
       </div>}
@@ -205,7 +207,7 @@ export function DoctorAgenda({ onPatient, onOpenTask, onView, modelConfigured = 
           </button>)}</div>
         </details>;
       })()}
-      {data && (offset > 0 || data.hasMore) && <div className="agenda-pagination"><span>{offset + 1}–{Math.min(offset + data.items.length, data.total)} / {data.total} 项</span><button className="text-button" disabled={!offset || loading} onClick={() => setOffset(Math.max(0, offset - 6))}>上一页</button><button className="text-button" disabled={!data.hasMore || loading} onClick={() => setOffset(offset + 6)}>下一页</button></div>}
+      {data && (offset > 0 || data.hasMore) && <div className="agenda-pagination"><span>{offset + 1}–{Math.min(offset + data.items.length, data.total)} / {data.total} 项</span><button className="text-button" disabled={!offset || loading} onClick={() => setOffset(Math.max(0, offset - PAGE))}>上一页</button><button className="text-button" disabled={!data.hasMore || loading} onClick={() => setOffset(offset + PAGE)}>下一页</button></div>}
     </section>
   );
 }

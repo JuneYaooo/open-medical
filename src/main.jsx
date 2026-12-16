@@ -33,6 +33,7 @@ import {
   History,
   Loader2,
   Menu,
+  Home,
   MessageSquare,
   Paperclip,
   Plus,
@@ -130,28 +131,28 @@ const WORKFLOWS = [
     title: "检验数值摘录",
     icon: Activity,
     desc: "保留检验单位和原始出处",
-    prompt: "请摘录本次材料的检验数值，保留单位和原始出处，不进行异常判断。",
+    prompt: "请摘录本次资料的检验数值，保留单位和原始出处，不进行异常判断。",
   },
   {
     id: "timeline",
     title: "病历时间线",
     icon: History,
     desc: "按原文日期整理就诊事件",
-    prompt: "请将本次材料整理为病历时间线，保留原文来源和待确认信息。",
+    prompt: "请将本次资料整理为病历时间线，保留原文来源和待确认信息。",
   },
   {
     id: "medication",
     title: "用药信息复核",
     icon: ClipboardList,
     desc: "核对缺失字段与复核事项",
-    prompt: "请整理这份用药材料，列出需要专业人员核对的信息和缺失字段。",
+    prompt: "请整理这份用药资料，列出需要专业人员核对的信息和缺失字段。",
   },
   {
     id: "evidence",
     title: "循证任务",
     icon: BookOpen,
     desc: "构建 PICO 与检索计划",
-    prompt: "请根据材料建立循证检索任务，整理 PICO、检索式与证据核查步骤。",
+    prompt: "请根据资料建立循证检索任务，整理 PICO、检索式与证据核查步骤。",
   },
 ];
 // 顶栏三条用量指示器（上下文占用/累计 token/检索命中）的数据源：
@@ -218,7 +219,7 @@ function ArtifactView({ artifact, onEdit, onSource, onOpen }) {
       <div className="panel-empty">
         <ClipboardList />
         <h3>产物会留在这里</h3>
-        <p>上传材料并发起任务后，查看整理结果和原文来源。</p>
+        <p>上传资料并发起任务后，查看整理结果和原文来源。</p>
       </div>
     );
   const save = async (e, action) => {
@@ -1028,7 +1029,7 @@ function App() {
                                 pendingWorkflowRef.current = r.policy?.workflow || "";
                                 setTaskContexts(r.policy?.contexts?.length ? r.policy.contexts : undefined);
                                 setDraft(original.content);
-                                if (r.fileIds.some(id => !session.files.some(f => f.id === id))) setError("原任务的部分材料已删除，本次重试只载入仍存在的材料，请核对依据范围。");
+                                if (r.fileIds.some(id => !session.files.some(f => f.id === id))) setError("原任务的部分资料已删除，本次重试只载入仍存在的资料，请核对依据范围。");
                                 setFileSelection((prev) => ({
                                   ...prev,
                                   [activeId]: r.fileIds.filter((id) =>
@@ -1102,7 +1103,7 @@ function App() {
     const automaticContext = current.kind === "session";
     const submittedFileIds = automaticContext ? [] : materialIdsFor(current);
     if (!automaticContext && submittedFileIds.length > 10) {
-      setError("每轮最多选择 10 份材料，请先核对材料范围并取消多余选择；文件和输入已保留。");
+      setError("每轮最多选择 10 份资料，请先核对资料范围并取消多余选择；文件和输入已保留。");
       setTab('materials'); setInspector(true);
       return;
     }
@@ -1292,7 +1293,7 @@ function App() {
           method: "POST",
           body: JSON.stringify(material),
         });
-        // 这份材料已落库，首页立刻回读让芯片逐份出现，而不是全部完成后才一次性出现
+        // 这份资料已落库，首页立刻回读让芯片逐份出现，而不是全部完成后才一次性出现
         if (homePending.current?.id === current.id) {
           const fresh = await api(`/api/sessions/${current.id}`);
           setHomeFiles(fresh.files || []);
@@ -1301,7 +1302,7 @@ function App() {
       setUploadProgress(null);
       await updateSession();
       setTab("materials");
-      setNotice("材料已保存。图片保留原图，可用本地 OCR 或视觉模型读取；PDF、Word、Excel 保存抽取文本，请核对来源和缺失信息。");
+      setNotice("资料已保存。图片保留原图，可用本地 OCR 或视觉模型读取；PDF、Word、Excel 保存抽取文本，请核对来源和缺失信息。");
       if (homePending.current?.id === current.id) {
         const fresh = await api(`/api/sessions/${current.id}`);
         setHomeFiles(fresh.files || []);
@@ -1325,7 +1326,7 @@ function App() {
     }
     fileRef.current?.click();
   };
-  // 首页发送前移除一份材料：删除后回读会话，芯片列表与服务器保持一致。
+  // 首页发送前移除一份资料：删除后回读会话，芯片列表与服务器保持一致。
   const removeHomeAttachment = async (fileId) => {
     const pending = homePending.current;
     if (!pending) return;
@@ -1408,7 +1409,7 @@ function App() {
       setHomeKey(value => value + 1);
     } else openWorkspaces({ create: true });
   };
-  // 从研究页打开写作类任务模板：带上模板回到新建任务，由医生选患者或附材料。
+  // 从研究页打开写作类任务模板：带上模板回到新建任务，由医生选患者或附资料。
   const startTemplate = (flowId) => {
     const flow = MEDICAL_WORKFLOWS.find((item) => item.id === flowId);
     if (!flow) return;
@@ -1486,7 +1487,7 @@ function App() {
           method: "PATCH",
           body: JSON.stringify({ title }),
         }).catch(() => {});
-      // PATCH 标题与上传材料都会递增 revision；必须在它们全部完成后再取
+      // PATCH 标题与上传资料都会递增 revision；必须在它们全部完成后再取
       // 快照，否则发送会带旧 revision 被服务端 409 拒绝（任务静默不执行）。
       data = await api(`/api/sessions/${pending.id}`).catch(() => pending);
       await refreshList().catch(() => {});
@@ -1500,7 +1501,7 @@ function App() {
     if (patient) {
       switchCurrentPatient(patient.id);
       setNotice(
-        `任务已在 ${patient.name} 的病例工作区发起，材料范围可在右侧核对。`,
+        `任务已在 ${patient.name} 的病例下发起，资料范围可在右侧核对。`,
       );
     }
     setQuestionSelection({ sessionId: data.id, runId: null });
@@ -1678,12 +1679,12 @@ function App() {
           />
         )}
         <aside className={`app-navigation ${sidebar ? "open" : ""}`}>
-          <button className="new-session agent-new-task" aria-label="新建任务" title={`新建任务（${SHORTCUT_MOD}N）`} aria-current={view === "home" ? "page" : undefined} onClick={startNewTask}>
+          <button className="new-session agent-new-task" aria-label="新建任务" title={`新建任务（${SHORTCUT_MOD}N）`} aria-current={view === "home" && !medical ? "page" : undefined} onClick={startNewTask}>
             <Plus size={20}/><span>新建任务</span>
           </button>
           {medical && <div className="medical-quick-wrap">
             <nav className="medical-quick" aria-label="主要业务">
-              {[["patients", "患者", Stethoscope, "1"], ["agenda", "今日待办", CalendarClock, "2"], ["knowledge", "知识库", BookOpen, "3"], ["study", "研究", FlaskConical, "4"]].map(([id,label,Icon,hotkey]) => { const current = view === id || (id === "agenda" && AGENDA_VIEWS.includes(view)) || (id === "study" && RESEARCH_VIEWS.includes(view)); return <button key={id} title={`${label}（${SHORTCUT_MOD}${hotkey}）`} aria-current={current ? "page" : undefined} className={current ? "active" : ""} onClick={() => id === "patients" ? openPatient({ navigationKey: Date.now() }) : navigate(id)}><Icon size={17}/><span>{label}</span></button>; })}
+              {[["home", "首页", Home, ""], ["patients", "患者", Stethoscope, "1"], ["agenda", "今日待办", CalendarClock, "2"], ["knowledge", "知识库", BookOpen, "3"], ["study", "研究", FlaskConical, "4"]].map(([id,label,Icon,hotkey]) => { const current = view === id || (id === "agenda" && AGENDA_VIEWS.includes(view)) || (id === "study" && RESEARCH_VIEWS.includes(view)); return <button key={id} title={hotkey ? `${label}（${SHORTCUT_MOD}${hotkey}）` : label} aria-current={current ? "page" : undefined} className={current ? "active" : ""} onClick={() => id === "patients" ? openPatient({ navigationKey: Date.now() }) : navigate(id)}><Icon size={17}/><span>{label}</span></button>; })}
             </nav>
             <nav className="medical-quick" aria-label="资料与工具">
               {(() => { const current = TOOL_VIEWS.includes(view) && !AGENDA_VIEWS.includes(view) && !RESEARCH_VIEWS.includes(view); return <button aria-current={current ? "page" : undefined} className={current ? "active" : ""} onClick={() => navigate("tools")}><Search size={17}/><span>资料与工具</span></button>; })()}
@@ -1755,11 +1756,12 @@ function App() {
             />
           ) : view === "agenda" && medical ? (<main id="main" className="work-directory agenda-page"><LazyDoctorAgenda onPatient={openPatient} onOpenTask={openTask} onView={navigate} modelConfigured={Boolean(config?.modelConfigured)}/></main>) : view === "schedule" && medical ? (<main id="main" className="work-directory schedule-page"><LazyClinicSchedule onPatient={openPatient} onOpenTask={openTask} modelConfigured={Boolean(config?.modelConfigured)}/></main>) : view === "patients" && medical ? (
             <PatientsView
-              key={`${patientRoute.id || "list"}-${patientRoute.tab || "overview"}-${patientRoute.create || false}-${patientRoute.import || false}-${patientRoute.intakeOpen || ""}-${patientRoute.navigationKey || ""}`}
+              key={`${patientRoute.id || "list"}-${patientRoute.tab || "overview"}-${patientRoute.create || false}-${patientRoute.import || false}-${patientRoute.intakeOpen || ""}-${patientRoute.navigationKey || ""}-${patientRoute.reminder || ""}`}
               config={config}
               onLocationChange={(id, tab) => { writeLocation("patients", { id, tab }); setVisiblePatientRoute({ id, tab }); }}
               initialPatientId={patientRoute.id}
               initialTab={patientRoute.tab}
+              initialReminder={patientRoute.reminder}
               initialCreate={patientRoute.create}
               initialImport={patientRoute.import}
               onOpenWorkspace={(id, options = {}) => openTask(id, { newQuestion: !options.tab, ...options })}
@@ -1826,7 +1828,7 @@ function App() {
                   {session?.patientId && <button type="button" className="patient-chat-back text-button" aria-label="返回患者档案" title="返回患者档案" onClick={() => openPatient({ id: session.patientId })}><ArrowLeft size={18}/></button>}
                   <div className="heading-copy">
                     {!session?.patientId && <small>任务对话</small>}
-                    <h1>{session?.patientId ? `${patientDetail?.name || taskPatientContext(session, patientsList) || session.title} · 问答` : session?.title || "今天，需要处理什么材料？"}</h1>
+                    <h1>{session?.patientId ? `${patientDetail?.name || patientsList.find((p) => p.id === session.patientId)?.name || session.title} · 问答` : session?.title || "今天，需要处理什么资料？"}</h1>
                   </div>
                   {session?.patientId && !!patientDetail?.allergies?.length && <span className="patient-chat-allergy" title={patientDetail.allergies.map(a => typeof a === 'string' ? a : a.substance).join('、')}>过敏：{patientDetail.allergies.map(a => typeof a === 'string' ? a : a.substance).join('、')}</span>}
                   {session?.patientId && questionRunId && !loading && <button type="button" className="text-button new-question-button" disabled={busy} onClick={() => chooseQuestion(null)}>＋ 新问题</button>}
@@ -1862,7 +1864,7 @@ function App() {
                         <PencilLine size={16} />重命名
                       </button>
                       <button type="button" className="text-button"
-                        title="复制选中材料到新任务"
+                        title="复制选中资料到新任务"
                         disabled={busy || loading || !selectedFileIds.length}
                         onClick={async () => {
                           try {
@@ -1879,14 +1881,14 @@ function App() {
                             await refreshList();
                             select(copy.id);
                             setNotice(
-                              "已复制所选材料，新任务从空白开始，未继承模型历史或复核结果。",
+                              "已复制所选资料，新任务从空白开始，未继承模型历史或复核结果。",
                             );
                           } catch (err) {
                             setError(err.message);
                           }
                         }}
                       >
-                        <Copy size={16} />复制材料到新任务
+                        <Copy size={16} />复制资料到新任务
                       </button>
                       <button type="button" className="text-button"
                         title="导出任务记录"
@@ -1913,7 +1915,7 @@ function App() {
                         <span
                           className={!session.files.length ? "current" : "done"}
                         >
-                          1 准备材料
+                          1 准备资料
                         </span>
                         <ChevronRight size={12} />
                         <span
@@ -1988,11 +1990,11 @@ function App() {
                         <p className="eyebrow">直接提问，或描述任务</p>
                         <h2>
                           {session?.files.length
-                            ? "材料已就绪，可以直接开始。"
+                            ? "资料已就绪，可以直接开始。"
                             : "有什么可以帮你？"}
                         </h2>
                         <p>
-                          咨询、指标解读这类问题会直接回答；整理病历、写文书时助手会自动选择合适的技能模板，需要时再添加材料。
+                          咨询、指标解读这类问题会直接回答；整理病历、写文书时助手会自动选择合适的技能模板，需要时再添加资料。
                         </p>
                         </>}
                         {!session?.patientId && <button
@@ -2008,7 +2010,7 @@ function App() {
                           <Paperclip size={15} />
                           {session?.files.length
                             ? `查看已添加的 ${session.files.length} 份资料`
-                            : "添加任务材料"}
+                            : "添加任务资料"}
                         </button>}
                         {!draft.trim() && session?.patientId && patientDetail?.id === session.patientId && <div className="workbench-suggestions"><PatientSuggestionList disabled={config && !config.modelConfigured} patient={patientDetail} onChoose={(prompt) => {
                           setDraft(prompt);
@@ -2364,7 +2366,7 @@ function App() {
                       <button
                         type="button"
                         className="attach-button"
-                        title="添加材料：图片 / PDF / Word / Excel / TXT / Markdown / CSV / JSON"
+                        title="添加资料：图片 / PDF / Word / Excel / TXT / Markdown / CSV / JSON"
                         onClick={() => fileRef.current?.click()}
                         disabled={busy || loading || uploading || !config}
                       >
@@ -2483,7 +2485,7 @@ function App() {
                     </button>
                   )}
                   <IconButton
-                    title="关闭材料面板"
+                    title="关闭资料面板"
                     onClick={() => { setInspector(false); setReturnResultId(""); }}
                   >
                     <X size={16} />
@@ -2514,7 +2516,7 @@ function App() {
                     session.artifacts.length > 0 && (
                       <div className="next-workflow">
                         <b>继续这位患者的工作</b>
-                        <p>成果已保存在病例工作区，可继续安排随访。</p>
+                        <p>成果已保存在这位患者的任务记录里，可继续安排随访。</p>
                         <button
                           className="secondary"
                           onClick={() =>
@@ -2538,7 +2540,7 @@ function App() {
                             className="text-button"
                             onClick={() => setCitation(null)}
                           >
-                            ← 返回材料
+                            ← 返回资料
                           </button>
                           <h3>
                             {citation.sourceName}
@@ -2567,10 +2569,10 @@ function App() {
                         <>
                           <div className="panel-section-head">
                             <h3>
-                              {session?.kind === "session" ? `资料 · ${session.files.length} 份` : `本任务材料 · 本轮选中 ${selectedFileIds.length} 份`}
+                              {session?.kind === "session" ? `资料 · ${session.files.length} 份` : `本任务资料 · 本轮选中 ${selectedFileIds.length} 份`}
                             </h3>
                             <IconButton
-                              title="添加任务材料"
+                              title="添加任务资料"
                               disabled={busy || !config}
                               onClick={() => fileRef.current?.click()}
                             >
@@ -2593,8 +2595,8 @@ function App() {
                               }}
                             >
                               <input
-                                aria-label="检索本任务材料"
-                                placeholder="在本任务材料中检索"
+                                aria-label="检索本任务资料"
+                                placeholder="在本任务资料中检索"
                                 value={materialQuery}
                                 onChange={(e) => {
                                   setMaterialQuery(e.target.value);
@@ -2603,7 +2605,7 @@ function App() {
                               />
                               <button
                                 className="icon-button"
-                                aria-label="检索材料"
+                                aria-label="检索资料"
                                 disabled={!materialQuery.trim()}
                               >
                                 <Search size={15} />
@@ -2644,7 +2646,7 @@ function App() {
                                 disabled={!config}
                                 onClick={() => fileRef.current?.click()}
                               >
-                                导入材料
+                                导入资料
                               </button>
                             </div>
                           ) : (
@@ -2663,7 +2665,7 @@ function App() {
                                         selectedFileIds.length >= 10
                                       ) {
                                         setError(
-                                          "每轮最多选择 10 份材料，请先取消一项。",
+                                          "每轮最多选择 10 份资料，请先取消一项。",
                                         );
                                         return;
                                       }
@@ -2692,7 +2694,7 @@ function App() {
                                     {file.name}
                                   </button>
                                   <IconButton
-                                    title={`删除材料 ${file.name}`}
+                                    title={`删除资料 ${file.name}`}
                                     disabled={busy || loading}
                                     onClick={async () => {
                                       try {
@@ -2720,7 +2722,7 @@ function App() {
                           <div className="panel-boundary">
                             <ShieldCheck size={16} />
                             <p>
-                              <b>发送前请确认材料范围</b>
+                              <b>发送前请确认资料范围</b>
                               {modelBoundary(config?.provider, config?.modelConfigured)}
                             </p>
                           </div>
@@ -2959,7 +2961,7 @@ function App() {
       {modal === "delete" && (
         <Modal title="删除这条任务记录？" onClose={() => setModal(null)}>
           <p>
-            任务记录、导入材料、产物与相关审计记录将一并删除。此操作无法撤销。
+            任务记录、导入资料、产物与相关审计记录将一并删除。此操作无法撤销。
           </p>
           <div className="modal-actions">
             <button className="secondary" onClick={() => setModal(null)}>

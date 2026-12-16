@@ -7,7 +7,7 @@ import { Search, Loader2, FilePlus, Copy, ExternalLink, Check, Sparkles } from "
 import { patientOptionLabel } from "../../../src/patient-labels.js";
 
 // 文献页主入口是一句自然语言问题：由助手检索、阅读、比较并作答（需要模型）。
-// 手动 PubMed 检索保留在折叠区，只发送检索词；导入为会话材料并保留来源。
+// 手动 PubMed 检索保留在折叠区，只发送检索词；导入为会话资料并保留来源。
 const NON_LATIN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Devanagari}]/u;
 const TASK_PREFIX = "文献研究 · ";
 const EXAMPLES = [
@@ -311,10 +311,10 @@ export function LiteratureView({ onOpenTask, config, onSettings }) {
                   {(article.authors || []).slice(0, 4).join(", ")}
                   {article.authorCount > 4 ? " 等" : ""}
                 </p>
-                {(article.hints || []).length > 0 && (
+                {((article.hints || []).length > 0 || article.isOpenAccess) && (
                   <div className="literature-hints">
-                    {article.hints.map((hint) => (
-                      <span className="om-chip" key={hint}>
+                    {(article.hints || []).map((hint) => (
+                      <span className={`om-chip${/撤稿/.test(hint) ? " is-danger" : /预印本/.test(hint) ? " is-caution" : ""}`} key={hint}>
                         {hint}
                       </span>
                     ))}
@@ -341,7 +341,7 @@ export function LiteratureView({ onOpenTask, config, onSettings }) {
                     disabled={imported[key] || importing[key]}
                   >
                     {imported[key] ? <Check size={14} /> : <FilePlus size={14} />}
-                    {importing[key] ? "正在导入…" : imported[key] ? "已导入" : "导入为材料"}
+                    {importing[key] ? "正在导入…" : imported[key] ? "已导入" : "导入为资料"}
                   </button>
                   <button className="secondary" onClick={() => copyCitation(article)}>
                     {copied === key ? <Check size={14} /> : <Copy size={14} />}
@@ -371,7 +371,7 @@ export function LiteratureView({ onOpenTask, config, onSettings }) {
           </p>
         )}
         <p className="tool-footnote">
-          {patientId ? "导入的文献放进所选患者的会话；" : "导入的文献都放进同一个“文献收集”任务；"}证据类型标签由出版类型映射而来，仅为提示，不构成质量结论；「导入为材料」只导入题录与摘要（含 MeSH 主题词），不下载全文。
+          {patientId ? "导入的文献放进所选患者的会话；" : "导入的文献都放进同一个“文献收集”任务；"}证据类型标签由出版类型映射而来，仅为提示，不构成质量结论；「导入为资料」只导入题录与摘要（含 MeSH 主题词），不下载全文。
         </p>
         </details>
       </section>

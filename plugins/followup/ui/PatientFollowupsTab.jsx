@@ -21,6 +21,7 @@ export default function PatientFollowupsTab({
   onSetError,
   onNotice,
   followupFocus,
+  followupOpen,
   onFocusFollowup,
   followupSource,
   onClearSource,
@@ -87,6 +88,7 @@ export default function PatientFollowupsTab({
               <FollowupRecords
                 key={detail.id}
                 patientId={detail.id}
+                openReminderId={followupOpen}
                 refreshKey={refreshKey}
                 onRefresh={onRefreshPanels}
                 onChanged={refreshPatient}

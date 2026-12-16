@@ -1,8 +1,10 @@
+import { QUICK_DATE_CHIPS, quickDateTime } from "../../../shared/quick-dates.mjs";
 import { followupDate } from "../../../shared/followup-display.mjs";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { patientOptionLabel } from "../../../src/patient-labels";
 import { useClinicalDraft } from "../../../src/clinical-drafts";
 import { api } from "../../../src/agent-runtime";
+import { waitForRecordCheck } from "../../../src/patient-upload";
 
 const outcomeLabels = {
   completed: "已完成随访",
@@ -22,12 +24,8 @@ function dueState(record, now = Date.now()) {
   return null;
 }
 // 下次联系时间快捷选项：从今天上午 9 点起算，填入 datetime-local 格式。
-const NEXT_CONTACT_CHIPS = [["+1周", 7, 0], ["+2周", 14, 0], ["+1月", 0, 1], ["+3月", 0, 3]];
-const nextContactAt = (days, months, from = new Date()) => {
-  const d = new Date(from.getFullYear(), from.getMonth() + months, from.getDate() + days, 9, 0);
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T09:00`;
-};
+const NEXT_CONTACT_CHIPS = QUICK_DATE_CHIPS;
+const nextContactAt = quickDateTime;
 // 已完成联系并勾选了核对条目时，文字记录可以不填（服务端同样放行）。
 const noteOptional = (form) => form.status === "completed" && form.checkedItems?.length > 0;
 const contactForm = (record = {}) => ({ requestId: crypto.randomUUID(), title: "主动联系记录", contactedAt: "", status: record.attempt ? "" : "completed", note: "", contactMethod: "unspecified", clinical: { symptoms: "", medications: "", results: "", plan: "" }, checkedItems: [], nextDueAt: "", nextName: "后续随访", noRetryReason: "" });
@@ -43,6 +41,7 @@ export function FollowupRecords({
   onOpenPatient,
   onOpenTask,
   onViewSurvey,
+  openReminderId = null,
 }) {
   const [savedSurveyTarget, setSavedSurveyTarget] = useState(null);
   const mounted = useRef(false);
@@ -64,6 +63,23 @@ export function FollowupRecords({
   const inFlight = useRef(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  // 刚登记完、有临床内容的随访：可以一键按这次随访核对档案。
+  const [chartTarget, setChartTarget] = useState(null);
+  const [chartBusy, setChartBusy] = useState(false);
+  const syncChart = async () => {
+    const target = chartTarget;
+    setChartBusy(true); setError("");
+    try {
+      const { sessionId, runId } = await api(`/api/reminders/${target}/sync-chart`, "POST", {});
+      setNotice("正在按这次随访核对档案，有出入的用药、检验会列在患者页上方，核对后才写入。");
+      setChartTarget(null);
+      if (await waitForRecordCheck(sessionId, runId, () => mounted.current) && mounted.current) {
+        setNotice("已按这次随访核对完档案。有出入的条目已列在患者页上方，点「核对」确认；没有新条目说明档案和随访一致。");
+        await onChanged?.();
+      }
+    } catch (err) { if (mounted.current) { setError(err.code === "RUN_ACTIVE" ? "这位患者还有任务在运行，请稍后再更新到档案。" : err.message); setChartTarget(target); } }
+    finally { if (mounted.current) setChartBusy(false); }
+  };
   const loadContacts = useCallback(async () => {
     setContactsLoading(true); setContactError("");
     try {
@@ -132,7 +148,7 @@ export function FollowupRecords({
     setBusy(true);
     setError("");
     try {
-      await api(
+      const saved = await api(
         editing.manual
           ? `/api/patients/${patientId || editing.patientId}/followup-records`
           : `/api/reminders/${editing.id}/complete`,
@@ -159,6 +175,8 @@ export function FollowupRecords({
         } catch { if (mounted.current) setError("联系结果已保存；暂未读到此轮问卷，请刷新问卷列表核对。"); }
       }
       if (!mounted.current) return;
+      const clinicalInput = [form.note, ...Object.values(form.clinical || {})].some((value) => String(value || "").trim());
+      setChartTarget(patientId && form.status === "completed" && clinicalInput && saved?.id ? saved.id : null);
       setNotice(
         "随访结果已保存，可在随访记录中查看。" +
           (form.nextDueAt ? "下次提醒已安排。" : ""),
@@ -174,11 +192,22 @@ export function FollowupRecords({
   };
   const begin = (record) => {
     setSavedSurveyTarget(null);
+    setChartTarget(null);
     setEditing(record);
     setNotice("");
     setError("");
     setForm(contactForm(record));
   };
+  // 从今日待办点「登记随访」进来时，直接打开这一条的登记表。
+  const openedReminder = useRef(null);
+  useEffect(() => {
+    if (!openReminderId || openedReminder.current === openReminderId || history || !records) return;
+    openedReminder.current = openReminderId;
+    const record = records.reminders.find((item) => item.id === openReminderId);
+    if (!record || addendum) return;
+    if (!editing) begin(record);
+    requestAnimationFrame(() => document.querySelector(".followup-result-form")?.closest(".followup-records")?.scrollIntoView({ block: "start" }));
+  }, [openReminderId, records, history]);
   return (
     <section className="followup-records" aria-label="随访结果登记">
       <div className="hub-section-head">
@@ -219,6 +248,7 @@ export function FollowupRecords({
         <p role="status" className="form-notice">
           {notice}
           {savedSurveyTarget && onViewSurvey && <button className="text-button" onClick={() => onViewSurvey(savedSurveyTarget)}>查看此轮问卷</button>}
+          {chartTarget && <button className="secondary" disabled={chartBusy} onClick={syncChart}>把这次随访的用药、检验更新到档案</button>}
         </p>
       )}
       <div className="tab-row">

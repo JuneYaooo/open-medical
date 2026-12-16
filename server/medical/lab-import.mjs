@@ -8,9 +8,9 @@ const hash = value => createHash("sha256").update(value).digest("hex");
 // 写入仍走既有「AI 不直写」复核轨，本模块只做确定性解析与匹配。
 const HEADERS = {
   姓名: "name", 患者姓名: "name", name: "name",
-  患者编号: "patientNumber", 编号: "patientNumber", patientnumber: "patientNumber",
-  项目: "item", 检验项目: "item", item: "item",
-  数值: "value", 结果: "value", value: "value",
+  患者编号: "patientNumber", 编号: "patientNumber", 门诊号: "patientNumber", 病历号: "patientNumber", 病案号: "patientNumber", 住院号: "patientNumber", 就诊卡号: "patientNumber", patientnumber: "patientNumber",
+  项目: "item", 检验项目: "item", 项目名称: "item", item: "item",
+  数值: "value", 结果: "value", 检验结果: "value", value: "value",
   单位: "unit", unit: "unit",
   日期: "date", 报告日期: "date", 检验日期: "date", date: "date",
 };
@@ -60,13 +60,17 @@ export class LabImporter {
 
   preview(text) {
     const rows = parseRows(text, 500);
-    const columns = rows.shift()?.map((name) => Object.hasOwn(HEADERS, name.toLowerCase()) ? HEADERS[name.toLowerCase()] : undefined);
+    const headerCells = rows.shift() || [];
+    const columns = headerCells.map((name) => Object.hasOwn(HEADERS, name.toLowerCase()) ? HEADERS[name.toLowerCase()] : undefined);
     if (!columns?.includes("item") || !columns?.includes("value"))
       throw new AppError("LAB_IMPORT_FILE", "首行必须包含「项目」和「数值」列", 422);
     if (!columns.includes("name") && !columns.includes("patientNumber"))
       throw new AppError("LAB_IMPORT_FILE", "首行必须包含「姓名」或「患者编号」列用于匹配患者", 422);
-    if (columns.some((key) => !key) || new Set(columns.filter(Boolean)).size !== columns.filter(Boolean).length)
-      throw new AppError("LAB_IMPORT_FILE", "表头包含未知或重复列；支持姓名、患者编号、项目、数值、单位、日期", 422);
+    // 不认识的列（参考范围、科室等）跳过并在预览里说明；同一含义出现两列才拒绝。
+    const repeated = headerCells.filter((name, i) => columns[i] && columns.indexOf(columns[i]) !== i);
+    if (repeated.length)
+      throw new AppError("LAB_IMPORT_FILE", `表头有含义重复的列：${repeated.join("、")}，请只保留一列`, 422);
+    const ignoredColumns = headerCells.filter((name, i) => !columns[i] && name);
     if (!rows.length) throw new AppError("LAB_IMPORT_FILE", "表格中没有检验记录", 422);
     const byNumber = new Map(), byName = new Map(), sameName = new Set();
     for (const patient of this.patients.all()) {
@@ -78,7 +82,7 @@ export class LabImporter {
       else byName.set(name, patient);
     }
     const out = rows.map((cells, index) => {
-      const input = Object.fromEntries(columns.map((key, i) => [key, cells[i] || ""]));
+      const input = Object.fromEntries(columns.flatMap((key, i) => key ? [[key, cells[i] || ""]] : []));
       if (input.date) input.date = normalizeLabDate(input.date);
       const row = { row: index + 2, item: input.item, unit: input.unit || "", ...input };
       const base = {
@@ -103,6 +107,7 @@ export class LabImporter {
     });
     return {
       rows: out,
+      ignoredColumns,
       fingerprint: hash(JSON.stringify({ text, rows: out })),
       stats: {
         total: out.length,

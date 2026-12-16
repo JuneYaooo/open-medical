@@ -103,7 +103,7 @@
 }
 .knowledge-map .kg-node .node-type {
   fill: #fff;
-  font-size: calc(10px * var(--text-scale, 1));
+  font-size: calc(12px * var(--text-scale, 1));
   pointer-events: none;
 }
 .knowledge-map .kg-node-label {
@@ -133,7 +133,7 @@
   stroke-width: 3;
 }
 .knowledge-map .kg-edge-label {
-  font-size: calc(10px * var(--text-scale, 1));
+  font-size: calc(12px * var(--text-scale, 1));
   fill: #65766c;
   paint-order: stroke;
   stroke: #fafcf9;
